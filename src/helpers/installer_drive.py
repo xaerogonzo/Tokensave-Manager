@@ -5,10 +5,12 @@ into a folder with a space in its name, with a TEST build of the same script: it
 never replace a real installation's uninstall entry, and a sandbox data folder, so removal can be
 tested without touching real settings. The scenarios are the ones an installer gets wrong quietly:
 
-  install          all three executables, templates, docs and an uninstall entry; the app smoke-tested
-  upgrade          a newer version replaces the old; a stale program file is gone; settings and logs
-                   in the data folder are untouched
+  install          all three executables, templates, docs and an uninstall entry; a Start menu folder
+                   with the program and its uninstaller; the app smoke-tested
+  upgrade          a newer version replaces the old; a stale program file is gone; the old single
+                   shortcut is replaced by the folder; settings and logs in the data folder are untouched
   uninstall        silent default removes the program and keeps everything the person made
+  picked folder    what Browse would put in the folder box (the button itself is not clicked)
   remove settings  only the settings go; remove logs: only the logs; both: the folder goes if empty
   foreign files    a file a person kept in the data folder is never deleted, and the folder stays
   not our folder   a data folder not named for the application is never touched, even when asked
@@ -58,6 +60,35 @@ def app_ids(script: Path = inst.SCRIPT) -> "tuple[str, str]":
     return real.group(1), test.group(1)
 
 
+def group_name(script: Path = inst.SCRIPT) -> str:
+    """The TEST build's Start menu folder, read from the script."""
+    text = script.read_text(encoding="utf-8")
+    test = re.search(r'#ifdef TestBuild\s.*?#define GroupName "([^"]+)"', text, re.S)
+    if not test:
+        raise inst.InstallerError("cannot read the test Start menu folder from %s" % script)
+    return test.group(1)
+
+
+def start_menu() -> Path:
+    """The per-user Programs folder, where Windows says it is."""
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                        r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders") as key:
+        return Path(winreg.QueryValueEx(key, "Programs")[0])
+
+
+def shortcuts(group: str) -> "list[str]":
+    folder = start_menu() / group
+    return sorted(p.name for p in folder.glob("*.lnk")) if folder.is_dir() else []
+
+
+def _set_recorded_group(guid: str, value: str) -> None:
+    """Write the Start menu folder an existing per-user installation says it used."""
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY % guid, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "Inno Setup: Icon Group", 0, winreg.REG_SZ, value)
+
+
 def registered(guid: str) -> "dict | None":
     """The uninstall entry for an AppId (per-user, then all-users), or None."""
     import winreg
@@ -82,9 +113,12 @@ def _run(argv: "list[str]", timeout: float = 300.0) -> int:
                           stdin=subprocess.DEVNULL, capture_output=True).returncode
 
 
-def install(setup: Path, target: Path, data: Path, log: Path) -> int:
-    return _run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER",
-                 "/DIR=%s" % target, "/LOG=%s" % log, "/TESTDATADIR=%s" % data])
+def install(setup: Path, target: Path, data: Path, log: Path, *, pick: "Path | None" = None) -> int:
+    argv = [str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER",
+            "/DIR=%s" % target, "/LOG=%s" % log, "/TESTDATADIR=%s" % data]
+    if pick is not None:
+        argv.append("/TESTPICK=%s" % pick)
+    return _run(argv)
 
 
 def uninstall(target: Path, test_id: str, data: Path, *, settings: bool = False, logs: bool = False,
@@ -144,6 +178,9 @@ def drive(source_dir: Path, version: str, *, iscc: str = "", smoke: "Callable[[P
         return [Check("refuses to run", False,
                       "the real application (AppId %s) is installed here; a test must not share its registry key" % real_id)]
     checks: "list[Check]" = []
+    group = group_name()
+    expected_shortcuts = ["TokenSave Manager.lnk", "Uninstall TokenSave Manager.lnk"]
+    old_shortcut = start_menu() / (group + ".lnk")
     root = Path(tempfile.mkdtemp(prefix="tokensave manager installer test ", dir=scratch_root))
     compiler = inst.find_iscc(explicit=iscc)
     try:
@@ -171,6 +208,8 @@ def drive(source_dir: Path, version: str, *, iscc: str = "", smoke: "Callable[[P
         checks.append(Check("install: uninstall entry at the old version",
                             bool(entry) and entry["DisplayVersion"] == version, str(entry)))
         checks.append(Check("install: the real application is still not registered", registered(real_id) is None))
+        checks.append(Check("install: Start menu folder holds the program and its uninstaller",
+                            shortcuts(group) == expected_shortcuts, "%s: %s" % (group, shortcuts(group))))
         if smoke is not None:
             checks.append(Check("install: the installed application passes its smoke test", bool(smoke(app))))
 
@@ -178,6 +217,10 @@ def drive(source_dir: Path, version: str, *, iscc: str = "", smoke: "Callable[[P
         _seed(data)
         (app / "templates" / "stale-from-old-version.txt").write_text("x", encoding="utf-8")
         (app / "docs" / "stale-from-old-version.txt").write_text("x", encoding="utf-8")
+        # What an installation made before the folder looks like: one shortcut, group "(Default)".
+        shutil.rmtree(start_menu() / group, ignore_errors=True)
+        old_shortcut.write_bytes(b"stand-in for the old shortcut")
+        _set_recorded_group(test_id, "(Default)")
         code = install(new, app, data, root / "upgrade.log")
         entry = registered(test_id)
         checks.append(Check("upgrade: exit 0", code == 0, "exit %s" % code))
@@ -187,6 +230,9 @@ def drive(source_dir: Path, version: str, *, iscc: str = "", smoke: "Callable[[P
                             and not (app / "docs" / "stale-from-old-version.txt").exists()))
         checks.append(Check("upgrade: program files still present", not _program_present(app),
                             "missing: %s" % ", ".join(_program_present(app))))
+        checks.append(Check("upgrade: the old single shortcut is gone", not old_shortcut.exists()))
+        checks.append(Check("upgrade: the Start menu folder is under the program's name",
+                            shortcuts(group) == expected_shortcuts, "%s: %s" % (group, shortcuts(group))))
         checks.append(Check("upgrade: settings and logs untouched",
                             (data / "manager-config.json").read_text(encoding="utf-8") == '{"editor_cmd": "marker"}'
                             and (data / "logs" / "run.log").exists()))
@@ -195,8 +241,25 @@ def drive(source_dir: Path, version: str, *, iscc: str = "", smoke: "Callable[[P
         gone = uninstall(app, test_id, data)
         checks.append(Check("uninstall (default): the program and its entry are gone",
                             gone and not (app / "tokensave-manager.exe").exists()))
+        checks.append(Check("uninstall (default): the Start menu folder is gone",
+                            not (start_menu() / group).exists()))
         checks.append(Check("uninstall (default): settings and logs kept",
                             (data / "manager-config.json").exists() and (data / "logs" / "run.log").exists()))
+
+        # --- what Browse does with a picked folder
+        busy, empty = root / "Somebody's things", root / "New folder"
+        (busy / "docs").mkdir(parents=True)
+        empty.mkdir()
+        for label, pick, expected in (("holding other things gets the program's own folder", busy,
+                                       busy / "TokenSave Manager"),
+                                      ("that is empty is taken as picked", empty, empty)):
+            log = root / ("pick-%s.log" % uuid.uuid4().hex[:6])
+            install(old, app, data, log, pick=pick)
+            text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+            found = re.search(r"BrowseWouldPick=(.*)", text)
+            got = found.group(1).strip() if found else ""
+            checks.append(Check("picked folder %s" % label, got == str(expected), got or "not reported"))
+        uninstall(app, test_id, data)
 
         # --- each removal option on its own
         for label, kwargs, keep_config, keep_logs in (
@@ -244,6 +307,7 @@ def drive(source_dir: Path, version: str, *, iscc: str = "", smoke: "Callable[[P
             location = Path(entry.get("InstallLocation") or "")
             if location.is_dir():
                 uninstall(location, test_id, root / "unused-data")
+        old_shortcut.unlink(missing_ok=True)   # named for the TEST build; only this driver makes it
         shutil.rmtree(root, ignore_errors=True)
     return checks
 
