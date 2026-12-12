@@ -9,7 +9,9 @@ it separately. Start from this and the lessons are already in.
 | File | What it is |
 |---|---|
 | `drive_ledger.py` | **Toolkit-neutral core.** Hooks, phases, expectations, one-shot finalize, atomic report. Byte-identical to TokenSave Manager's `src/helpers/drive_ledger.py` (a test keeps it so). Do not fork it; add channels around it. |
-| `debug_drive_tk.py` | A small Tk driver on top of it. Rename the env var, grow the steps. |
+| `debug_drive_tk.py` | A small Tk driver on top of it. Set `ENV_PREFIX`, grow the steps. |
+| `window_capture.py` | Renders a window to PNG for the `shot` step, on or off screen (Windows). |
+| `run_isolated.py` | Runs a script against a throwaway data folder without taking focus: `python run_isolated.py --prefix MYAPP check.json -- python app.py`. Your app must read `data_root()`. |
 
 There is no Qt skeleton, because none could be tested here. The Qt differences are
 under *Porting to Qt* below, taken from a working one (Fortuna Lab's
@@ -38,6 +40,7 @@ turns it into a verdict.
 |---|---|
 | `expect` | State holds within `within_ms`. Polled: UI state settles asynchronously. **Failure is permanent**; a later success never erases it. |
 | `expect_clean` | The app recorded nothing during the drive **and stayed quiet for `settle_ms`**. Without the window a callback that throws 200 ms later passes a check made at 100 ms. |
+| `shot` | Capture the window to `path` (relative to the script). |
 | `log_report` | Print the ledger. |
 | `quit` | Finalize, write the report, exit non-zero on failure. |
 
@@ -70,9 +73,10 @@ turns it into a verdict.
 9. **A tool that did not run is not a pass.** Commit SHA, for example, is
    `KNOWN` or `UNKNOWN`, never a default.
 
-**The report** is `<script>.report.json` beside the script, gitignored: run id,
-pid, script hash, commit, expectations, startup and drive diagnostics, failed
-steps. Two simultaneous drives of one script are unsupported; they would share
+**The report** is `<PREFIX>_DRIVE_REPORT`, else `<script>.report.json` beside the
+script, gitignored: run id, pid, script hash, commit, expectations, startup and
+drive diagnostics, failed steps, plus the `verdict` / `assertions` fields the
+`frozen-smoke` release starter judges (an `expect` id is an assertion name). Two simultaneous drives of one script are unsupported; they would share
 the file, and the run id / pid say whose it is.
 
 ## Prove a check can say no

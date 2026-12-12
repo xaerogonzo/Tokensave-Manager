@@ -7,10 +7,9 @@ mid-run silently captures the wrong thing. `PrintWindow` asks the window to
 render ITSELF into a bitmap, so a window sitting behind an editor, or with
 nothing on screen at all, captures exactly as it looks.
 
-**Why the PNG encoder is written out longhand.** The manager is
-zero-runtime-dependency by design and `tests/test_no_thirdparty_module_imports`
-enforces it, so reaching for Pillow would either add the project's first
-runtime dependency or add a degradation path that is never exercised. A PNG of
+**Why the PNG encoder is written out longhand.** So that capturing needs no
+runtime dependency: reaching for Pillow would either add one or add a
+degradation path that is never exercised. A PNG of
 a screenshot is one `zlib` stream and four chunks; that is cheaper than either.
 
 `encode_png` is pure and runs everywhere, so the format work is testable on

@@ -22,7 +22,7 @@ check writes nothing. The files are yours afterwards: no header, no sync. Commit
 | `release-info` | `tools/release_info.py` | The tag must equal the version in one file; the notes are that version's `## [x.y.z]` changelog section. Stdlib only. |
 | `release-zip` | `tools/make_release_zip.py` | One versioned top folder, `.partial` then promote, inventory check, smoke test on an extracted copy in a path with a space, `SHA256SUMS.txt`. |
 | `frozen-smoke` | `tools/frozen_smoke.py` | Launch the built app on a drive script and judge its report, failing closed. |
-| `installer` | `packaging/installer.iss` | Inno Setup: per-user default, upgrade wipes the runtime folder only, uninstall data boxes unticked. |
+| `installer` | `packaging/installer.iss` | Inno Setup: per-user default, repair-or-uninstall prompt on re-run, Start menu uninstall, upgrade wipes the runtime folder only, uninstall data boxes unticked. |
 
 ## What you still have to supply
 
@@ -36,6 +36,11 @@ The starters are the scaffolding around three things only your project can provi
    emits in `REQUIRED_ASSERTIONS`; the judge fails if any is missing.
 3. **A data folder the app and the installer agree on** (`DATA_FOLDER_NAME`), and, if you want the
    "moved folder" protection, the app writing `data_root.txt` there.
+
+The zip holds whatever `dist/<app>` holds. Have the build copy a **listed** set of user
+documents, not all of `docs/` (OpenChem shipped 7 MB of design notes by mistake), and name
+what must never ship in `FORBIDDEN_PATHS`. `templates/drive/` (scaffolded as
+`drive_template/`) is a starting driver that already writes the report `frozen-smoke` judges.
 
 ## Trim before you trust it
 

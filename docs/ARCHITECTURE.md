@@ -1068,7 +1068,7 @@ Token Save Manager Source/
 │   ├── nuitka-build.bat.template  One-line bat launcher template for other projects
 │   ├── NUITKA_GOTCHAS.md          Nuitka pitfalls reference (14 known issues with fixes)
 │   ├── drive/                     Live-driver starting point: drive_ledger.py (== the
-│   │                              Manager's), debug_drive_tk.py, README. Scaffolded
+│   │                              Manager's), debug_drive_tk.py, window_capture.py, run_isolated.py, README. Scaffolded
 │   │                              into NEW projects only; never refreshed.
 │   └── gotchas/                   Cross-project failure modes, indexed by project-baseline.md
 │       ├── windows-filesystem.md      Directory locks, 8.3 paths, venv moves
@@ -1884,7 +1884,7 @@ subdirectory and without `-Recurse` the shipped baseline would index files that 
 there -- and shipped to end users.
 
 ### `templates/drive/`
-The live-driver starting point. **Lifecycle differs from its neighbours on purpose:** the baseline is compiled and synced, the gotchas are synced to the existing fleet, and this is only *scaffolded into new projects* -- it is a starting point people edit, so it is never judged outdated or overwritten. `tests/test_drive_template.py` keeps its `drive_ledger.py` identical to `src/helpers/drive_ledger.py`.
+The live-driver starting point. **Lifecycle differs from its neighbours on purpose:** the baseline is compiled and synced, the gotchas are synced to the existing fleet, and this is only *scaffolded into new projects* -- it is a starting point people edit, so it is never judged outdated or overwritten. `tests/test_drive_template.py` keeps its `drive_ledger.py` and `window_capture.py` identical to the `src/helpers/` ones; `tests/test_drive_smoke_contract.py` holds its report to what the `frozen-smoke` release starter judges.
 
 ### `templates/claude-md-template.md`
 No longer written into any project: Scaffold and Retrofit wire `CLAUDE.md` straight to
