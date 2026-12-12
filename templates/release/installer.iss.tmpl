@@ -71,6 +71,10 @@ VersionInfoCopyright=<<COPYRIGHT>>
 DefaultDirName={autopf}\<<PRODUCT_NAME>>
 DefaultGroupName={#GroupName}
 DisableProgramGroupPage=yes
+; The group page is off, so there is no choice of a person's to carry over, and an installation made
+; by a script without DefaultGroupName recorded the group "(Default)": reusing it would name the
+; folder that.
+UsePreviousGroup=no
 ; Inno's default ("auto") skips the folder page when a copy is already installed, which hides
 ; the choice from anyone re-running Setup. UsePreviousAppDir still suggests the old folder.
 DisableDirPage=no
@@ -108,6 +112,8 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 [InstallDelete]
 ; The whole previous runtime goes first (see the header). Not the folders people add to.
 Type: filesandordirs; Name: "{app}\<<RUNTIME_DIR>>"
+; The single Start menu shortcut a version without the folder below may have made.
+Type: files; Name: "{autoprograms}\{#GroupName}.lnk"
 
 [Icons]
 Name: "{group}\<<PRODUCT_NAME>>"; Filename: "{app}\<<EXE_NAME>>"
@@ -173,16 +179,48 @@ begin
     Result := False;
 end;
 
+function FolderHasContent(Dir: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Result := False;
+  if FindFirst(AddBackslash(Dir) + '*', Found) then
+  try
+    repeat
+      if (Found.Name <> '.') and (Found.Name <> '..') then
+        Result := True;
+    until Result or not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+{ An upgrade and an uninstall delete whole folders under the install folder, so a picked folder that
+  holds somebody's other things gets the program's own folder inside it, as Setup's own Browse button
+  does. An empty folder (such as one just made) or one already named for the program or holding it is
+  taken exactly as picked. }
+function InstallFolderFor(Picked: String): String;
+var
+  Name: String;
+begin
+  Result := Picked;
+  Name := ExtractFileName(RemoveBackslashUnlessRoot(Picked));
+  if (CompareText(Name, '<<PRODUCT_NAME>>') = 0) or
+     FileExists(AddBackslash(Picked) + '<<EXE_NAME>>') or
+     not FolderHasContent(Picked) then
+    Exit;
+  Result := AddBackslash(Picked) + '<<PRODUCT_NAME>>';
+end;
+
 { Setup's own Browse button opens a folder picker with no "Make New Folder" button. The same
-  picker is available to the script with that button switched on. The folder is taken exactly
-  as picked. }
+  picker is available to the script with that button switched on. }
 procedure BrowseForInstallFolder(Sender: TObject);
 var
   Dir: String;
 begin
   Dir := WizardForm.DirEdit.Text;
   if BrowseForFolder('Select the folder to install <<PRODUCT_NAME>> into, then click OK.', Dir, True) then
-    WizardForm.DirEdit.Text := Dir;
+    WizardForm.DirEdit.Text := InstallFolderFor(Dir);
 end;
 
 procedure InitializeWizard();

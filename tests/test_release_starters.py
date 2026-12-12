@@ -129,6 +129,16 @@ def test_each_workflow_rule_has_a_case_that_breaks_it(mutation, expect):
     assert any(expect in p for p in problems), problems
 
 
+def test_the_installer_does_not_reuse_an_old_group_or_take_a_busy_folder_as_picked():
+    _, text = _rendered("installer")
+    text = text.replace("\r\n", "\n")
+    assert "UsePreviousGroup=no" in text
+    delete = text[text.index("[InstallDelete]"):text.index("[Icons]")]
+    assert 'Type: files; Name: "{autoprograms}\\{#GroupName}.lnk"' in delete
+    assert "WizardForm.DirEdit.Text := InstallFolderFor(Dir);" in text
+    assert "Result := AddBackslash(Picked) + 'Demo App';" in text
+
+
 def test_the_installer_check_catches_a_ticked_removal_box_and_a_missing_section():
     _, text = _rendered("installer")
     assert rs.inno_problems(text) == []
