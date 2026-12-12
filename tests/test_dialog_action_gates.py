@@ -137,6 +137,7 @@ def _scaffold(**flags):
     dlg._nuitka_var = _Var(flags.get("nuitka", False))
     dlg._hook_var = _Var(flags.get("hook", False))
     dlg._drive_var = _Var(flags.get("drive", False))
+    dlg._drive_toolkit = _Var("qt" if flags.get("drive") else "tk")
     dlg.path = "C:/new-project"
     dlg.callback = rec.callback
     dlg.destroy = rec.destroy
@@ -151,7 +152,7 @@ def test_scaffold_calls_back_even_with_nothing_ticked():
     assert rec.calls == [("C:/new-project",)]
     assert rec.kwargs == [{"create_instructions": False, "run_init": False,
                            "scaffold_nuitka": False, "add_git_hook": False,
-                           "scaffold_drive": False}]
+                           "scaffold_drive": False, "drive_toolkit": "tk"}]
 
 
 def test_scaffold_forwards_every_option_by_keyword():
@@ -159,7 +160,7 @@ def test_scaffold_forwards_every_option_by_keyword():
     dlg._apply()
     assert rec.kwargs == [{"create_instructions": True, "run_init": True,
                            "scaffold_nuitka": True, "add_git_hook": True,
-                           "scaffold_drive": True}]
+                           "scaffold_drive": True, "drive_toolkit": "qt"}]
 
 
 # ── WorkspaceBuilderDialog ──────────────────────────────────────────────

@@ -29,9 +29,20 @@ from helpers.io_utils import _atomic_write
 #: nothing here knows the project's layout.
 DEST_DIR = "drive_template"
 
-#: The whole template, by name. Fixed, like the lessons: no directory walk.
-FILES = ("README.md", "drive_ledger.py", "debug_drive_tk.py",
-         "window_capture.py", "run_isolated.py")
+#: What every toolkit gets, then each toolkit's own. Fixed, like the lessons:
+#: no directory walk.
+_COMMON = ("README.md", "drive_ledger.py", "drive_core.py", "run_isolated.py")
+TOOLKITS = {"tk": ("debug_drive_tk.py", "window_capture.py"),
+            "qt": ("debug_drive_qt.py",)}
+
+#: The whole template, by name.
+FILES = _COMMON + tuple(name for own in TOOLKITS.values() for name in own)
+
+
+def files_for(toolkit: str) -> "tuple[str, ...]":
+    """The files one toolkit's scaffold copies; () for an unknown toolkit."""
+    own = TOOLKITS.get(toolkit)
+    return _COMMON + own if own else ()
 
 
 def _read(path: str) -> str:
@@ -43,14 +54,17 @@ def _read(path: str) -> str:
         return ""
 
 
-def scaffold_drive_template(template_dir: str, project_root: str) -> "list[str]":
+def scaffold_drive_template(template_dir: str, project_root: str,
+                            toolkit: str = "tk") -> "list[str]":
     """Copy the template into `<project_root>/drive_template/`.
 
     Returns one line per file saying what happened. Never overwrites: a file
     that is already there is left byte-for-byte alone and named as skipped.
     """
+    if toolkit not in TOOLKITS:
+        return ["live driver: unknown toolkit %r - nothing written" % toolkit]
     lines = []
-    for name in FILES:
+    for name in files_for(toolkit):
         rel = "%s/%s" % (DEST_DIR, name)
         text = _read(os.path.join(template_dir, "drive", name))
         if not text:

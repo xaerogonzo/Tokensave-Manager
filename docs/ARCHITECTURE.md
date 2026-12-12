@@ -1068,7 +1068,7 @@ Token Save Manager Source/
 │   ├── nuitka-build.bat.template  One-line bat launcher template for other projects
 │   ├── NUITKA_GOTCHAS.md          Nuitka pitfalls reference (14 known issues with fixes)
 │   ├── drive/                     Live-driver starting point: drive_ledger.py (== the
-│   │                              Manager's), debug_drive_tk.py, window_capture.py, run_isolated.py, README. Scaffolded
+│   │                              Manager's), drive_core.py, debug_drive_tk.py, debug_drive_qt.py, window_capture.py, run_isolated.py, README. Scaffolded
 │   │                              into NEW projects only; never refreshed.
 │   └── gotchas/                   Cross-project failure modes, indexed by project-baseline.md
 │       ├── windows-filesystem.md      Directory locks, 8.3 paths, venv moves

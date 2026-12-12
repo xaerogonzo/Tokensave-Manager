@@ -9,13 +9,11 @@ it separately. Start from this and the lessons are already in.
 | File | What it is |
 |---|---|
 | `drive_ledger.py` | **Toolkit-neutral core.** Hooks, phases, expectations, one-shot finalize, atomic report. Byte-identical to TokenSave Manager's `src/helpers/drive_ledger.py` (a test keeps it so). Do not fork it; add channels around it. |
-| `debug_drive_tk.py` | A small Tk driver on top of it. Set `ENV_PREFIX`, grow the steps. |
+| `drive_core.py` | The toolkit-neutral half of the driver: steps, expectations, report, exit. Set `ENV_PREFIX` here. |
+| `debug_drive_tk.py` | The Tk driver (scaffolded for Tk projects). Grow the steps. |
+| `debug_drive_qt.py` | The PySide6 driver (scaffolded for Qt projects): adds a `panel` step for docks and tabs. |
 | `window_capture.py` | Renders a window to PNG for the `shot` step, on or off screen (Windows). |
 | `run_isolated.py` | Runs a script against a throwaway data folder without taking focus: `python run_isolated.py --prefix MYAPP check.json -- python app.py`. Your app must read `data_root()`. |
-
-There is no Qt skeleton, because none could be tested here. The Qt differences are
-under *Porting to Qt* below, taken from a working one (Fortuna Lab's
-`src/fortuna/ui/debug_drive.py`).
 
 ## Why in the app, and not a harness
 
@@ -87,10 +85,12 @@ with a real tab must exit 0. A check that cannot fail is not a check.
 
 Commit the drive scripts. They are source. Gitignore only what they produce.
 
-## Porting to Qt
+## Qt notes
 
-- Add the Qt message handler channel (`qInstallMessageHandler`), save the previous
-  one and chain to it; Qt's default writes to stderr, so keep doing that.
+`debug_drive_qt.py` already does these; keep them when you change it.
+
+- The Qt message handler is a fourth channel (`qInstallMessageHandler`); chain to
+  the previous one so Qt's own output still appears.
 - Arm timers with the **window as the context object**:
   `QTimer.singleShot(ms, window, slot)`, never a lambda capturing the driver. A
   bound method keeps the driver alive while a step is queued, and the context lets
@@ -98,4 +98,3 @@ Commit the drive scripts. They are source. Gitignore only what they produce.
   window.
 - Keep the driver unparented and hold a reference to it: a `QTimer` whose owner is
   collected stops firing and strands the run.
-- Everything else, including `drive_ledger.py`, is unchanged.
