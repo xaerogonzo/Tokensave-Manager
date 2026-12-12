@@ -119,6 +119,22 @@ is in `agent-scripting.md`.
 
 ---
 
+## 7. A library's shared temp file makes concurrent calls fail quietly
+
+**Symptom.** A correct input is rejected now and then; a test flakes on an
+unchanged tree.
+
+**Cause.** A wrapper around an external program writes its input to a fixed
+relative filename and deletes it afterwards, so every caller in the process shares
+one file. Measured (py2opsin): 16 concurrent calls, 5 correct on the shared path,
+16 with a file per call. The losers returned an empty string, not an error.
+
+**Fix.** Pass a private temp path per call. Guard the structural fact (the default
+is a bare relative filename) instead of re-running the race: a test that passes 5
+times in 16 proves nothing.
+
+---
+
 ## When you add to this file
 
 The bar: >15 minutes, it failed *silently* or misleadingly, it is not specific to

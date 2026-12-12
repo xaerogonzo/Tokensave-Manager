@@ -82,6 +82,8 @@ This index is the cheap part; the files are the expensive part.
 | rename a project folder that's indexed, bound to Claude, or in a worktree | `docs/gotchas/renaming-a-project-folder.md` |
 | touch a CustomTkinter/Tk view, or screenshot one | `docs/gotchas/customtkinter.md` |
 | build or change a plain Tk/ttk dialog | `docs/gotchas/tkinter-patterns.md` |
+| build or test a Qt (PySide6) view | `docs/gotchas/qt-widgets.md` |
+| stack a pull request on another, or merge a stacked one | `docs/gotchas/stacked-pr-merge-is-not-master.md` |
 | extract shared code into a package two projects use | `docs/gotchas/shared-python-packages.md` |
 | write files from a script, or run a bulk rename | `docs/gotchas/agent-scripting.md` |
 | call a project's own code as a tool, or give it a CLI an agent can run | `docs/gotchas/agent-tool-contract.md` |

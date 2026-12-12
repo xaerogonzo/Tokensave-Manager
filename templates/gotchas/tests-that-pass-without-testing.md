@@ -200,6 +200,62 @@ about a minute and caught a test that would have shipped green and hollow.
 
 ---
 
+## 12. A source scan matches the prose explaining its own rule
+
+**Symptom.** A guard forbids a name in a file, and it fails on a clean file, or
+passes for a file that does the forbidden thing.
+
+**Cause.** The docstring or comment that explains *why* the thing is forbidden
+contains the thing. Measured on OpenChem Studio three times in one branch, by
+someone who had already read four earlier instances.
+
+**Fix.** Walk the syntax tree and skip the docstring, and assert the walk found a
+call the code certainly makes, so a walk that returns nothing cannot satisfy the
+guard. Better still, first ask whether the rule already has a guard: the third of
+those three was deleted, because an existing one covered it properly.
+
+---
+
+## 13. A guard that skips on its own precondition
+
+**Symptom.** A mutation "survives", or a test is green on a fixture that no longer
+holds the case it was written for.
+
+**Cause.** `if not fixture_has_case: skip` scores as neither pass nor fail, and a
+harness that only greps for failures counts it as a survivor.
+
+**Fix.** If the fixture must contain the case, assert that it does.
+
+---
+
+## 14. A deferral's reasons rot separately from its verdict
+
+**Symptom.** "This cannot be built" is repeated for months.
+
+**Cause.** The verdict is re-read; the reasons behind it are not re-measured.
+Measured on OpenChem Studio: two of three recorded reasons were false when tested,
+and in another case the route that finally worked was the one all three reasons
+had ruled out.
+
+**Fix.** Before repeating a deferral, ask what would have to be true today for
+each reason, and measure that.
+
+---
+
+## 15. Two test files that each pass, and fail together
+
+**Symptom.** `module 'judge' has no attribute ...`, only when certain files run in
+one process.
+
+**Cause.** Several folders each hold a `judge.py`. `sys.path.insert(0, HERE);
+import judge` returns whichever is already in `sys.modules`, not the one beside
+you. Both pull requests were green on their own.
+
+**Fix.** Load such files by path under a unique module name
+(`importlib.util.spec_from_file_location`).
+
+---
+
 ## When you add to this file
 
 The bar: it cost more than ~15 minutes, it failed *silently*, it is not specific
