@@ -117,6 +117,10 @@ class ScaffoldDialog(tk.Toplevel):
         drive_frame.pack(anchor=tk.W, **pad)
         ttk.Checkbutton(drive_frame, text="Add live-driver template",
                         variable=self._drive_var).pack(side=tk.LEFT)
+        self._drive_toolkit = tk.StringVar(value="tk")
+        for label, value in (("Tk", "tk"), ("PySide6", "qt")):
+            ttk.Radiobutton(drive_frame, text=label, value=value,
+                            variable=self._drive_toolkit).pack(side=tk.LEFT, padx=(8, 0))
         tk.Label(drive_frame, text=drive_note, bg=C["base"],
                  fg=C["overlay0"], font=("Segoe UI", 9)).pack(side=tk.LEFT)
         tk.Label(self,
@@ -143,8 +147,10 @@ class ScaffoldDialog(tk.Toplevel):
         scaffold_nuitka = self._nuitka_var.get()
         add_git_hook    = self._hook_var.get()
         scaffold_drive  = self._drive_var.get()
+        drive_toolkit   = self._drive_toolkit.get()
         self.destroy()
         self.callback(self.path, create_instructions=create_instructions,
                       run_init=run_init,
                       scaffold_nuitka=scaffold_nuitka, add_git_hook=add_git_hook,
-                      scaffold_drive=scaffold_drive)
+                      scaffold_drive=scaffold_drive,
+                      drive_toolkit=drive_toolkit)

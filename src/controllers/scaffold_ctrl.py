@@ -155,11 +155,12 @@ class ScaffoldRetrofitController:
                 C["sky"])
         return actions
 
-    def _scaffold_drive_template(self, path: str) -> list[str]:
+    def _scaffold_drive_template(self, path: str,
+                                 toolkit: str = "tk") -> list[str]:
         """Copy the live-driver starting point into a NEW project. Never
         overwrites; see `helpers/drive_template` for why it is not retrofitted."""
         lines = drive_template.scaffold_drive_template(
-            self._cfg.template_dir, path)
+            self._cfg.template_dir, path, toolkit)
         for line in lines:
             self._on_log("  %s" % line,
                          C["green"] if line.startswith("Created ")
@@ -169,7 +170,8 @@ class ScaffoldRetrofitController:
     def _scaffold_project(self, path: str, create_instructions: bool = True,
                           run_init: bool = True, scaffold_nuitka: bool = False,
                           add_git_hook: bool = False,
-                          scaffold_drive: bool = False) -> None:
+                          scaffold_drive: bool = False,
+                          drive_toolkit: str = "tk") -> None:
         """Wire the project's Claude instructions and/or run tokensave init.
 
         Instructions go through the same planner Retrofit uses, so a scaffold
@@ -181,7 +183,8 @@ class ScaffoldRetrofitController:
         name = os.path.basename(path)
         log.info(f"SCAFFOLD {path}  instructions={create_instructions} "
                  f"run_init={run_init} nuitka={scaffold_nuitka} "
-                 f"git_hook={add_git_hook} drive={scaffold_drive}")
+                 f"git_hook={add_git_hook} drive={scaffold_drive} "
+                 f"toolkit={drive_toolkit}")
 
         if create_instructions:
             try:
@@ -195,7 +198,7 @@ class ScaffoldRetrofitController:
             self._scaffold_nuitka_build(path)
 
         if scaffold_drive:
-            self._scaffold_drive_template(path)
+            self._scaffold_drive_template(path, drive_toolkit)
 
         if add_git_hook:
             for action in _scaffold_git_hook(path):

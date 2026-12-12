@@ -60,14 +60,14 @@ def test_the_readme_states_the_rules_a_new_driver_would_otherwise_relearn():
 def skeleton(monkeypatch):
     """The template's driver, imported the way a project would: beside its ledger."""
     monkeypatch.syspath_prepend(DRIVE)
-    for name in ("drive_ledger", "debug_drive_tk"):
+    for name in ("drive_ledger", "drive_core", "debug_drive_tk"):
         sys.modules.pop(name, None)
     spec = importlib.util.spec_from_file_location(
         "debug_drive_tk", os.path.join(DRIVE, "debug_drive_tk.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     yield module
-    for name in ("drive_ledger", "debug_drive_tk"):
+    for name in ("drive_ledger", "drive_core", "debug_drive_tk"):
         sys.modules.pop(name, None)
 
 
@@ -166,8 +166,9 @@ def test_the_skeleton_and_the_managers_driver_agree_on_the_evidence_api(skeleton
 
 def test_scaffolding_creates_every_file_under_drive_template(tmp_path):
     lines = drive_template.scaffold_drive_template(TEMPLATES, str(tmp_path))
-    assert lines == ["Created drive_template/%s" % n for n in drive_template.FILES]
-    for name in drive_template.FILES:
+    names = drive_template.files_for("tk")
+    assert lines == ["Created drive_template/%s" % n for n in names]
+    for name in names:
         assert (tmp_path / "drive_template" / name).is_file()
     assert drive_template.wrote_anything(lines)
 
@@ -188,19 +189,34 @@ def test_an_existing_file_is_left_byte_for_byte_alone(tmp_path):
 def test_a_second_scaffold_changes_nothing(tmp_path):
     drive_template.scaffold_drive_template(TEMPLATES, str(tmp_path))
     before = {n: (tmp_path / "drive_template" / n).read_bytes()
-              for n in drive_template.FILES}
+              for n in drive_template.files_for("tk")}
     again = drive_template.scaffold_drive_template(TEMPLATES, str(tmp_path))
     assert not drive_template.wrote_anything(again)
     assert {n: (tmp_path / "drive_template" / n).read_bytes()
-            for n in drive_template.FILES} == before
+            for n in drive_template.files_for("tk")} == before
 
 
 def test_an_unreadable_template_file_is_reported_not_written_empty(tmp_path):
     lines = drive_template.scaffold_drive_template(str(tmp_path / "nowhere"),
                                                    str(tmp_path / "proj"))
-    assert len(lines) == len(drive_template.FILES)
+    assert len(lines) == len(drive_template.files_for("tk"))
     assert all("could not be read" in l for l in lines)
     assert not (tmp_path / "proj").exists()
+
+
+def test_each_toolkit_gets_its_own_driver_and_not_the_other(tmp_path):
+    drive_template.scaffold_drive_template(TEMPLATES, str(tmp_path), "qt")
+    written = {p.name for p in (tmp_path / "drive_template").iterdir()}
+    assert written == set(drive_template.files_for("qt"))
+    assert "debug_drive_qt.py" in written and "debug_drive_tk.py" not in written
+    assert set(drive_template.FILES) == (
+        set(drive_template.files_for("tk")) | set(drive_template.files_for("qt")))
+
+
+def test_an_unknown_toolkit_writes_nothing(tmp_path):
+    lines = drive_template.scaffold_drive_template(TEMPLATES, str(tmp_path), "gtk")
+    assert not drive_template.wrote_anything(lines)
+    assert not (tmp_path / "drive_template").exists()
 
 
 def test_the_scaffold_dialog_offers_it_and_forwards_the_choice():
@@ -211,4 +227,5 @@ def test_the_scaffold_dialog_offers_it_and_forwards_the_choice():
     ctl = open(os.path.join(_ROOT, "src", "controllers", "scaffold_ctrl.py"),
                encoding="utf-8").read()
     assert "scaffold_drive: bool = False" in ctl
-    assert "self._scaffold_drive_template(path)" in ctl
+    assert "self._scaffold_drive_template(path, drive_toolkit)" in ctl
+    assert re.search(r"drive_toolkit\s*=\s*drive_toolkit", src)
