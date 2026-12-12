@@ -144,6 +144,33 @@ any CI-polling loop too: an absence of output is not an absence of events.
 
 ---
 
+## 9. A clean pytest summary, then exit 1
+
+**Symptom.** `4409 passed` and the step failed. No `FAILED`, no `assert`, no
+fatal-exception text anywhere in the log.
+
+**Cause.** The interpreter died after the summary was written (measured: a Qt
+teardown crash on Windows, past the point where faulthandler can print).
+
+**Fix.** Treat "no failures reported and a non-zero exit" as a crash, a third
+outcome beside pass and fail. A retry rule may cover it; it must never cover a run
+that printed `FAILED`.
+
+---
+
+## 10. Adding a test file moves other tests between shards
+
+**Symptom.** A shard crashes on a branch while the default branch's last dozen
+runs are green.
+
+**Cause.** Shards are split by recorded timings, so a new file shifts unrelated
+files too. The default branch has never run your shard's combination.
+
+**Fix.** Compare against the same file list, not "master is green": run the
+default branch's code on the branch's shard list before blaming either.
+
+---
+
 ## When you add to this file
 
 The bar: >15 minutes, it failed *silently* or misleadingly, it is not specific to

@@ -20,7 +20,7 @@ fact per lesson. Whether the baseline chain RESOLVES (`instructions_posture`) is
 a different question from whether a lesson is current, and neither is folded into
 the other: a stale gotcha never makes a healthy chain read as stale.
 
-**A sync is not a transaction.** Ten lessons is ten independent writes; one
+**A sync is not a transaction.** Twenty lessons is twenty independent writes; one
 edited or unreadable file must not stop the rest, and must not be reported as
 "the sync failed". Each artifact gets its own outcome.
 
@@ -53,9 +53,11 @@ _GOTCHA_NAMES = (
     "moving-content-moves-its-guards",
     "nuitka-build-setup",
     "powershell-silent-failures",
+    "qt-widgets",
     "release-hardening",
     "renaming-a-project-folder",
     "shared-python-packages",
+    "stacked-pr-merge-is-not-master",
     "tests-that-pass-without-testing",
     "tkinter-patterns",
     "verifying-a-gui",
