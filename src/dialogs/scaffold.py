@@ -107,6 +107,24 @@ class ScaffoldDialog(tk.Toplevel):
                  bg=C["base"], fg=C["overlay0"], font=("Segoe UI", 9),
                  wraplength=420, justify=tk.LEFT).pack(padx=20, pady=(0, 12))
 
+        # Checkbox: app foundations (data folder, file log, test isolation)
+        ttk.Separator(self, orient="horizontal").pack(fill=tk.X, padx=20, pady=(4, 4))
+        app_note = ("  (already present)"
+                    if os.path.isdir(os.path.join(path, "app_template"))
+                    else "  (app_template/)")
+        self._app_var = tk.BooleanVar(value=False)
+        app_frame = tk.Frame(self, bg=C["base"])
+        app_frame.pack(anchor=tk.W, **pad)
+        ttk.Checkbutton(app_frame, text="Add app foundations",
+                        variable=self._app_var).pack(side=tk.LEFT)
+        tk.Label(app_frame, text=app_note, bg=C["base"],
+                 fg=C["overlay0"], font=("Segoe UI", 9)).pack(side=tk.LEFT)
+        tk.Label(self,
+                 text="  A data folder, a rotating file log and a test setup that keeps\n"
+                      "  tests out of your real data. Python projects.",
+                 bg=C["base"], fg=C["overlay0"], font=("Segoe UI", 9),
+                 wraplength=420, justify=tk.LEFT).pack(padx=20, pady=(0, 12))
+
         # Checkbox: live-driver template
         ttk.Separator(self, orient="horizontal").pack(fill=tk.X, padx=20, pady=(4, 4))
 
@@ -148,9 +166,11 @@ class ScaffoldDialog(tk.Toplevel):
         add_git_hook    = self._hook_var.get()
         scaffold_drive  = self._drive_var.get()
         drive_toolkit   = self._drive_toolkit.get()
+        scaffold_app    = self._app_var.get()
         self.destroy()
         self.callback(self.path, create_instructions=create_instructions,
                       run_init=run_init,
                       scaffold_nuitka=scaffold_nuitka, add_git_hook=add_git_hook,
                       scaffold_drive=scaffold_drive,
-                      drive_toolkit=drive_toolkit)
+                      drive_toolkit=drive_toolkit,
+                      scaffold_app=scaffold_app)

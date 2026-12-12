@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Callable
 import tkinter as tk
 
 from constants import C, CREATE_NO_WINDOW, _ANSI
+from helpers import app_template
 from helpers import drive_template
 from helpers import ignore_alignment as ia
 from helpers import lessons_delivery as ld
@@ -167,11 +168,21 @@ class ScaffoldRetrofitController:
                          else C["overlay0"])
         return [line for line in lines if line.startswith("Created ")]
 
+    def _scaffold_app_template(self, path: str) -> list[str]:
+        """Copy the app foundations into a NEW project; never overwrites."""
+        lines = app_template.scaffold_app_template(self._cfg.template_dir, path)
+        for line in lines:
+            self._on_log("  %s" % line,
+                         C["green"] if line.startswith("Created ")
+                         else C["overlay0"])
+        return [line for line in lines if line.startswith("Created ")]
+
     def _scaffold_project(self, path: str, create_instructions: bool = True,
                           run_init: bool = True, scaffold_nuitka: bool = False,
                           add_git_hook: bool = False,
                           scaffold_drive: bool = False,
-                          drive_toolkit: str = "tk") -> None:
+                          drive_toolkit: str = "tk",
+                          scaffold_app: bool = False) -> None:
         """Wire the project's Claude instructions and/or run tokensave init.
 
         Instructions go through the same planner Retrofit uses, so a scaffold
@@ -184,7 +195,7 @@ class ScaffoldRetrofitController:
         log.info(f"SCAFFOLD {path}  instructions={create_instructions} "
                  f"run_init={run_init} nuitka={scaffold_nuitka} "
                  f"git_hook={add_git_hook} drive={scaffold_drive} "
-                 f"toolkit={drive_toolkit}")
+                 f"toolkit={drive_toolkit} app={scaffold_app}")
 
         if create_instructions:
             try:
@@ -199,6 +210,8 @@ class ScaffoldRetrofitController:
 
         if scaffold_drive:
             self._scaffold_drive_template(path, drive_toolkit)
+        if scaffold_app:
+            self._scaffold_app_template(path)
 
         if add_git_hook:
             for action in _scaffold_git_hook(path):

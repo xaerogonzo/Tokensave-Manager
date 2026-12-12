@@ -63,14 +63,21 @@ def scaffold_drive_template(template_dir: str, project_root: str,
     """
     if toolkit not in TOOLKITS:
         return ["live driver: unknown toolkit %r - nothing written" % toolkit]
+    return copy_once(template_dir, "drive", project_root, DEST_DIR,
+                     files_for(toolkit))
+
+
+def copy_once(template_dir: str, source_dir: str, project_root: str,
+              dest_dir: str, names) -> "list[str]":
+    """Copy the named template files into a project, never overwriting."""
     lines = []
-    for name in files_for(toolkit):
-        rel = "%s/%s" % (DEST_DIR, name)
-        text = _read(os.path.join(template_dir, "drive", name))
+    for name in names:
+        rel = "%s/%s" % (dest_dir, name)
+        text = _read(os.path.join(template_dir, source_dir, name))
         if not text:
             lines.append("%s: template file could not be read - skipped" % rel)
             continue
-        path = os.path.join(project_root, DEST_DIR, name)
+        path = os.path.join(project_root, dest_dir, name)
         if os.path.lexists(path):
             lines.append("%s already exists - left alone" % rel)
             continue

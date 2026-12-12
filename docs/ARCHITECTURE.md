@@ -91,7 +91,7 @@ Token Save Manager Source/
 │   │                              Runs beside a real Manager through scripts/drive/run_isolated.py
 │   │                              (scratch config, no lock, no request poller, no tray).
 │   │
-│   ├── helpers/                  169 modules of pure / IO helpers — no UI deps.
+│   ├── helpers/                  170 modules of pure / IO helpers — no UI deps.
 │   │   ├── config.py              _load_config, _save_config, _migrate_config
 │   │   ├── detection.py           _detect_git/_gh/_npm/_codegraph/_claude_cli,
 │   │   │                          _root_path/_label, _version_lt
@@ -554,6 +554,8 @@ Token Save Manager Source/
 │   │   │                          (drift is recorded, never clobbered); startup vs drive
 │   │   │                          phases; expectations; one-shot finalize + atomic report.
 │   │   │                          Imports no Tk, App or config.
+│   │   ├── app_template.py        Copies templates/app/ (data folder, file log,
+│   │   │                          test isolation) into a NEW project, once
 │   │   ├── drive_template.py      Copies templates/drive/ into a NEW project's
 │   │   │                          drive_template/, once, never overwriting. Not a
 │   │   │                          managed copy: a person edits it afterwards.
@@ -1882,6 +1884,9 @@ silently accepts an early post is how the ordering defect stays unfixed.
 into `dist/templates/` by `build.ps1` -- **recursively**, because `gotchas/` is a
 subdirectory and without `-Recurse` the shipped baseline would index files that are not
 there -- and shipped to end users.
+
+### `templates/app/`
+App foundations for a new Python project: `app_paths.py`, `app_logging.py`, `conftest_starter.py`. Scaffolded once by the Scaffold dialog, never refreshed. `tests/test_app_template.py` runs them.
 
 ### `templates/drive/`
 The live-driver starting point. **Lifecycle differs from its neighbours on purpose:** the baseline is compiled and synced, the gotchas are synced to the existing fleet, and this is only *scaffolded into new projects* -- it is a starting point people edit, so it is never judged outdated or overwritten. `tests/test_drive_template.py` keeps its `drive_ledger.py` and `window_capture.py` identical to the `src/helpers/` ones; `tests/test_drive_smoke_contract.py` holds its report to what the `frozen-smoke` release starter judges.
