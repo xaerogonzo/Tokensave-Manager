@@ -30,7 +30,8 @@ from helpers.io_utils import _atomic_write
 DEST_DIR = "drive_template"
 
 #: The whole template, by name. Fixed, like the lessons: no directory walk.
-FILES = ("README.md", "drive_ledger.py", "debug_drive_tk.py")
+FILES = ("README.md", "drive_ledger.py", "debug_drive_tk.py",
+         "window_capture.py", "run_isolated.py")
 
 
 def _read(path: str) -> str:

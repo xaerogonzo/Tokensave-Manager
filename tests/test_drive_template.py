@@ -37,6 +37,11 @@ def test_the_templates_ledger_is_byte_identical_to_the_managers():
         _lf(os.path.join(_ROOT, "src", "helpers", "drive_ledger.py"))
 
 
+def test_the_templates_window_capture_is_the_managers():
+    assert _lf(os.path.join(DRIVE, "window_capture.py")) == \
+        _lf(os.path.join(_ROOT, "src", "helpers", "window_capture.py"))
+
+
 def test_the_shipped_files_are_exactly_the_scaffolded_files():
     on_disk = {n for n in os.listdir(DRIVE) if not n.startswith(("_", "."))}
     assert on_disk == set(drive_template.FILES)

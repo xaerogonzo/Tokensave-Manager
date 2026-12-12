@@ -1,6 +1,6 @@
 """Script the running app, for checks that need the REAL window (Tk skeleton).
 
-Copied into a NEW project by TokenSave Manager. Rename `MYAPP_DRIVE`, then grow
+Copied into a NEW project by TokenSave Manager. Set `ENV_PREFIX`, then grow
 the steps for your own widgets. The evidence machinery -- what the app said about
 itself, the verdict, the report, the exit code -- is `drive_ledger.py` beside this
 file and is toolkit-neutral; read `README.md` first for why each rule exists.
@@ -12,6 +12,7 @@ file and is toolkit-neutral; read `README.md` first for why each rule exists.
       {"do": "expect",       "id": "saved", "check": "widget_text",
                               "text": "Saved", "within_ms": 3000},
       {"do": "expect_clean", "settle_ms": 1000},
+      {"do": "shot",         "path": "saved.png"},
       {"do": "log_report"},
       {"do": "quit"}
     ]
@@ -22,6 +23,11 @@ Wire it in two places in your `App.__init__`:
     debug_drive.begin(self)              # FIRST thing a Tk root allows
     ...                                  # build the window
     self._driver = debug_drive.start_if_requested(self)   # LAST, and keep it
+
+Three environment variables, all starting with `ENV_PREFIX`: `_DRIVE` names the
+script, `_DRIVE_REPORT` where to write the report (default: beside the script),
+`_DATA_ROOT` a private data folder the APP should use (see `data_root`). The
+release starter `frozen-smoke` sets all three.
 
 Drive the window from INSIDE the process. Never with the mouse: it needs focus for
 every step, makes the machine unusable for the run, and a stray click lands in
@@ -40,8 +46,12 @@ import tkinter as tk
 from pathlib import Path
 
 import drive_ledger
+import window_capture
 
-_DRIVE_SCRIPT = os.environ.get("MYAPP_DRIVE")
+#: Rename for your app; it must match the release starters' ENV_PREFIX.
+ENV_PREFIX = "MYAPP"
+
+_DRIVE_SCRIPT = os.environ.get(ENV_PREFIX + "_DRIVE")
 _LEDGER = None
 _DEFAULT_AFTER_MS = 400
 
@@ -58,6 +68,15 @@ def _say(message: str) -> None:
     except UnicodeEncodeError:
         enc = getattr(sys.stdout, "encoding", None) or "ascii"
         print(message.encode(enc, "replace").decode(enc), flush=True)
+
+
+def data_root() -> "str | None":
+    """The private data folder a run asked for, or None on a normal launch.
+
+    Read it wherever the app decides where settings and data live; a driver
+    cannot redirect an app that never asks.
+    """
+    return os.environ.get(ENV_PREFIX + "_DATA_ROOT") or None
 
 
 def begin(app=None) -> None:
@@ -110,6 +129,7 @@ class Driver:
         # Never None: a hand-built driver gets a ledger that listens to nothing.
         self._ledger = ledger if ledger is not None else drive_ledger.Ledger()
         self._script = script
+        self._shots: "list[str]" = []
         self._run_id = drive_ledger.new_run_id()
         self._started = time.time()
         self._hold, self._hold_ms = None, 500
@@ -228,6 +248,19 @@ class Driver:
         if poll():
             self._hold, self._hold_ms = poll, 100
 
+    def _do_shot(self, step) -> None:
+        """The window as it renders itself; it need not be on screen."""
+        path = Path(str(step.get("path") or "shot.png"))
+        if not path.is_absolute() and self._script:
+            path = Path(self._script).parent / path
+        self._app.update_idletasks()
+        ok, detail = window_capture.capture_window(
+            window_capture.hwnd_for(self._app), str(path))
+        if not ok:
+            raise RuntimeError(detail)
+        self._shots.append(str(path))
+        _say("drive: shot -> %s (%s)" % (path, detail))
+
     def _do_log_report(self, step) -> None:
         _say("drive: startup -- " + self._ledger.summary(drive_ledger.STARTUP))
         _say("drive: drive   -- " + self._ledger.summary(drive_ledger.DRIVE))
@@ -239,9 +272,11 @@ class Driver:
         first = not self._ledger.finalized
         report = self._ledger.finalize(lambda: drive_ledger.build_report(
             self._ledger, script=self._script, run_id=self._run_id,
-            started=self._started, reason=reason, shots=[]))
+            started=self._started, reason=reason, shots=self._shots,
+            steps_run=self._index, steps_in_script=len(self._steps)))
         if first and self._script:
-            path = str(Path(self._script).with_suffix(".report.json"))
+            path = (os.environ.get(ENV_PREFIX + "_DRIVE_REPORT")
+                    or str(Path(self._script).with_suffix(".report.json")))
             try:
                 drive_ledger.write_report_atomically(path, report)
                 _say("drive: report -> %s" % path)
@@ -266,6 +301,8 @@ class Driver:
         # os._exit skips interpreter shutdown (and flushing), and is the only way
         # to end a run a background thread would otherwise hold open.
         for stream in (sys.stdout, sys.stderr):
+            if stream is None:      # a windowed build has no console streams
+                continue
             try:
                 stream.flush()
             except (OSError, ValueError):
