@@ -57,6 +57,31 @@ def test_an_upgrade_clears_exactly_the_programs_own_data_folders():
     assert "manager-config" not in delete and "logs" not in delete
 
 
+def test_the_start_menu_folder_holds_an_uninstaller_and_replaces_the_old_shortcut():
+    assert "DefaultGroupName={#GroupName}" in ISS and "UsePreviousGroup=no" in ISS
+    icons = ISS[ISS.index("[Icons]"):ISS.index("[Run]")]
+    assert 'Name: "{group}\\TokenSave Manager"' in icons
+    assert 'Name: "{group}\\Uninstall TokenSave Manager"; Filename: "{uninstallexe}"' in icons
+    assert "{autoprograms}" not in icons
+    delete = ISS[ISS.index("[InstallDelete]"):ISS.index("[Icons]")]
+    assert 'Type: files; Name: "{autoprograms}\\{#GroupName}.lnk"' in delete
+    # the test build's folder (and so the shortcut it deletes) is never the real one
+    assert drive.group_name() == "TokenSave Manager (TEST)"
+    assert re.search(r'#else\n  #define AppIdGuid [^\n]+\n  #define GroupName "TokenSave Manager"\n', ISS)
+
+
+def test_running_setup_again_shows_the_folder_and_asks_repair_or_uninstall_unless_silent():
+    assert "DisableDirPage=no" in ISS
+    setup = ISS[ISS.index("function InitializeSetup"):ISS.index("function FolderHasContent")]
+    assert setup.index("if WizardSilent then") < setup.index("TaskDialogMsgBox")
+    assert "{#AppIdKey}_is1" in ISS and "#define AppIdKey Copy(AppIdGuid, 2)" in ISS
+
+
+def test_browse_can_make_a_folder_and_keeps_the_programs_own_subfolder_rule():
+    assert "WizardForm.DirBrowseButton.OnClick := @BrowseForInstallFolder" in ISS
+    assert "Dir, True) then\n    WizardForm.DirEdit.Text := InstallFolderFor(Dir);" in ISS
+
+
 def test_the_default_is_per_user_and_the_uninstall_defaults_keep_everything():
     assert "PrivilegesRequired=lowest" in ISS and "PrivilegesRequiredOverridesAllowed=dialog" in ISS
     # both boxes are created without a Checked assignment, and a silent uninstall removes only what is asked
@@ -185,7 +210,7 @@ def test_the_real_script_installs_upgrades_and_uninstalls_as_documented(tmp_path
     checks = drive.drive(_stand_in_tree(tmp_path), "2.7.0", scratch_root=tmp_path)
     failed = [c.line() for c in checks if not c.ok]
     assert not failed, failed
-    assert len(checks) >= 18
+    assert len(checks) >= 24
     assert drive.registered(drive.app_ids()[1]) is None, "the test left its registration behind"
     assert os.listdir(tmp_path) is not None
 
