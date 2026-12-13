@@ -19,7 +19,7 @@ import pytest
 from helpers import install_analyzers as installers
 from helpers.install_analyzers import (
     MANAGER_MISSING, MANAGERS, ManagerSpec, availability, command_hint,
-    install, managed_here, manager_for, uninstall, update,
+    install, managed_binary, managed_here, manager_for, uninstall, update,
 )
 from helpers.headless_analyzers import ANALYZERS, BY_KEY
 
@@ -357,6 +357,15 @@ class TestManagedHere:
         exe.parent.mkdir(parents=True)
         exe.write_text("", encoding="utf-8")
         assert managed_here(BY_KEY["ruff"], str(exe)) is False
+        assert managed_binary(BY_KEY["ruff"]) == ""
+
+    def test_managed_binary_finds_the_uv_copy_without_resolve(self, fake_home):
+        """PATH can pick conda while ~/.local/bin still holds the uv shim."""
+        exe = os.path.join(os.path.expanduser("~"), ".local", "bin", "ruff.exe")
+        os.makedirs(os.path.dirname(exe), exist_ok=True)
+        with open(exe, "w", encoding="utf-8"):
+            pass
+        assert managed_binary(BY_KEY["ruff"]) == exe
 
     def test_an_npm_global_shim_is_ours(self, monkeypatch, tmp_path):
         npm = tmp_path / "npm"

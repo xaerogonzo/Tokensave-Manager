@@ -35,8 +35,10 @@ exists.
 **A binary on PATH is not the same as a binary this Manager installed.**
 `resolve` will report conda's `Scripts\\ruff.exe` as ready, and `uv` will
 still be present, so Update used to run `uv tool upgrade ruff` and fail
-with "ruff is not installed". Update and Remove only act on a binary that
-lives in the directory this installer writes to (`fallback_dirs`).
+with "ruff is not installed". Update and Remove only act on a binary in
+the directory this installer writes (`fallback_dirs`). A foreign copy
+does not block Install: that adds a managed copy beside it, and Remove
+drops only that managed copy.
 
 Every call takes the package manager's **absolute path**, resolved by the
 caller. A bare `npm` or `uv` raises `WinError 2` from Python on Windows even
@@ -183,6 +185,23 @@ def availability(spec) -> Tuple[str, str]:
     if not exe:
         return MANAGER_MISSING, manager.install_manager_hint
     return "ok", exe
+
+
+def managed_binary(spec) -> str:
+    """The analyzer binary in our write dirs, or '' if we have not installed one.
+
+    Independent of PATH and of the configured exe. Conda can win ``resolve``
+    while ``~/.local/bin/ruff.exe`` still exists from ``uv tool install``.
+    """
+    names = getattr(spec, "probe_names", ()) or ()
+    for directory in getattr(spec, "fallback_dirs", ()) or ():
+        base = os.path.normpath(
+            os.path.expandvars(os.path.expanduser(directory)))
+        for name in names:
+            candidate = os.path.normpath(os.path.join(base, name))
+            if os.path.isfile(candidate):
+                return candidate
+    return ""
 
 
 def managed_here(spec, exe: str) -> bool:

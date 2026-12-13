@@ -101,6 +101,11 @@ def _analyzer_state(spec, cfg) -> tuple:
     return resolve(spec, raw.get(spec.config_key, ""))
 
 
+def _manager_label(installers, spec) -> str:
+    manager = installers.manager_for(spec)
+    return manager.label if manager else "this installer"
+
+
 _BTN_DEFAULT_TEXT: dict = {
     "install_btn":   "Install",
     "update_btn":    "Update",
@@ -466,7 +471,8 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
             state, exe = _analyzer_state(spec, self._cfg)
             can_install, detail = installers.availability(spec)
             busy = self._analyzer_busy[key]
-            owned = state == READY and installers.managed_here(spec, exe)
+            ours = installers.managed_binary(spec)
+            foreign = bool(exe) and not installers.managed_here(spec, exe)
 
             if state == READY:
                 text, colour = "ready · %s" % exe, C["green"]
@@ -478,11 +484,12 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
                     manager = installers.manager_for(spec)
                     text += ("  ·  update/remove need %s"
                              % (manager.label if manager else "an install route"))
-                elif not owned:
-                    manager = installers.manager_for(spec)
-                    label = manager.label if manager else "this installer"
-                    text += ("  ·  not a %s install (update/remove disabled)"
-                             % label)
+                elif foreign and ours:
+                    text += ("  ·  %s copy at %s"
+                             % (_manager_label(installers, spec), ours))
+                elif foreign:
+                    text += ("  ·  not a %s install — Install adds one"
+                             % _manager_label(installers, spec))
             elif state == MISSING:
                 # A configured path that is not there. Distinct from absence,
                 # and the one state here that is genuinely an error.
@@ -505,12 +512,11 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
             # that would hide exactly that.
             widgets["tip"]._text = text
             widgets["primary"].configure(
-                text="Update" if state == READY else "Install",
+                text="Update" if ours else "Install",
                 state=(tk.NORMAL if can_install == "ok" and not busy
-                       and (owned if state == READY else True)
                        else tk.DISABLED))
             widgets["remove"].configure(
-                state=(tk.NORMAL if owned and can_install == "ok"
+                state=(tk.NORMAL if ours and can_install == "ok"
                        and not busy else tk.DISABLED))
             # Always live: pointing at a binary is how a row reporting "not
             # installed" gets corrected, so gating it on `installed` would
@@ -520,14 +526,16 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
                 state=tk.DISABLED if busy else tk.NORMAL)
 
     def _on_analyzer_primary(self, key: str) -> None:
-        """Install when absent, update when present. One button, two verbs."""
+        """Install when we have no managed copy, update when we do.
+
+        A conda ruff on PATH is ready for analysis and still not ours.
+        Install adds a uv/npm copy beside it; Update upgrades that copy.
+        """
         from helpers import install_analyzers as installers
-        from helpers.headless_analyzers import BY_KEY, READY
+        from helpers.headless_analyzers import BY_KEY
         spec = BY_KEY[key]
-        state, exe = _analyzer_state(spec, self._cfg)
-        if state == READY and not installers.managed_here(spec, exe):
-            return
-        self._on_analyzer_action(key, "update" if state == READY else "install")
+        ours = installers.managed_binary(spec)
+        self._on_analyzer_action(key, "update" if ours else "install")
 
     def _on_analyzer_action(self, key: str, verb: str) -> None:
         """Run one package-manager verb on a worker thread.
@@ -543,15 +551,19 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
             return
         spec = BY_KEY[key]
         _state, exe = _analyzer_state(spec, self._cfg)
+        ours = installers.managed_binary(spec)
         self._analyzer_busy[key] = True
         self._refresh_analyzers()
         self._log("%s: %s…" % (spec.label, verb))
 
         def worker() -> None:
+            ok = False
             try:
                 kwargs = {"on_log": self._log_threadsafe}
                 if verb in ("update", "uninstall"):
-                    kwargs["exe"] = exe
+                    # The resolved exe can be conda's. Pass the copy we own
+                    # so refuse does not fire, and conda is never uninstalled.
+                    kwargs["exe"] = ours or exe
                 ok, log = getattr(installers, verb)(spec, **kwargs)
                 self._post(self._log, "%s: %s %s" % (
                     spec.label, verb, "succeeded" if ok else "FAILED"))
@@ -566,12 +578,29 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
             finally:
                 # Always, on success or failure: a row stuck busy is a row
                 # whose buttons never come back.
-                self._post(self._finish_analyzer, key)
+                self._post(self._finish_analyzer, key, verb, ok)
 
         threading.Thread(target=worker, daemon=True,
                          name="analyzer-%s" % key).start()
 
-    def _finish_analyzer(self, key: str) -> None:
+    def _finish_analyzer(self, key: str, verb: str = "",
+                         ok: bool = False) -> None:
+        from helpers import install_analyzers as installers
+        from helpers.headless_analyzers import BY_KEY
+
+        spec = BY_KEY[key]
+        if ok and verb == "install":
+            ours = installers.managed_binary(spec)
+            if ours:
+                try:
+                    self._cfg.raw[spec.config_key] = ours
+                    self._cfg.save()
+                except Exception:
+                    pass
+        if ok and verb == "uninstall":
+            current = (self._cfg.raw or {}).get(spec.config_key, "")
+            if current and installers.managed_here(spec, current):
+                _persist_cfg_clear(self._cfg, spec.config_key)
         self._analyzer_busy[key] = False
         self._refresh_analyzers()
 

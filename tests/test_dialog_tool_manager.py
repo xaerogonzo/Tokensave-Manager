@@ -807,13 +807,12 @@ def test_elide_leaves_short_text_alone():
     assert _elide("ready · ruff.exe") == "ready · ruff.exe"
 
 
-def test_a_conda_ruff_does_not_offer_uv_upgrade(
+def test_a_conda_ruff_offers_uv_install_not_upgrade(
         tk_root, mock_config, mocker, tmp_path):
     """Ready from PATH is not the same as installed with uv.
 
-    The live failure: conda's Scripts\\ruff.exe made the row green and the
-    Update button live, then `uv tool upgrade ruff` said ruff was not
-    installed.
+    A conda Scripts\\ruff.exe is usable for analysis. Install still adds a
+    uv copy beside it; Remove stays off because there is nothing we own.
     """
     from helpers import install_analyzers
     conda = tmp_path / "miniconda3" / "Scripts" / "ruff.exe"
@@ -824,9 +823,94 @@ def test_a_conda_ruff_does_not_offer_uv_upgrade(
                         return_value=("ok", str(tmp_path / "uv.exe")))
     dialog = _analyzer_dialog(tk_root, mock_config, mocker)
     row = dialog._analyzer_widgets["ruff"]
-    assert str(row["primary"].cget("state")) == "disabled"
+    assert row["primary"].cget("text") == "Install"
+    assert str(row["primary"].cget("state")) == "normal"
     assert str(row["remove"].cget("state")) == "disabled"
-    assert "not a uv install" in row["tip"]._text
+    assert "Install adds" in row["tip"]._text
+
+
+def test_conda_plus_uv_copy_offers_update_and_remove(
+        tk_root, mock_config, mocker, tmp_path, fake_home):
+    """Two copies: conda is ready, uv is the one Update/Remove touch."""
+    from helpers import install_analyzers
+    conda = tmp_path / "miniconda3" / "Scripts" / "ruff.exe"
+    conda.parent.mkdir(parents=True)
+    conda.write_text("", encoding="utf-8")
+    uv_bin = os.path.join(os.path.expanduser("~"), ".local", "bin")
+    os.makedirs(uv_bin, exist_ok=True)
+    ours = os.path.join(uv_bin, "ruff.exe")
+    with open(ours, "w", encoding="utf-8"):
+        pass
+    mock_config.raw["ruff_exe"] = str(conda)
+    mocker.patch.object(install_analyzers, "availability",
+                        return_value=("ok", str(tmp_path / "uv.exe")))
+    dialog = _analyzer_dialog(tk_root, mock_config, mocker)
+    row = dialog._analyzer_widgets["ruff"]
+    assert row["primary"].cget("text") == "Update"
+    assert str(row["primary"].cget("state")) == "normal"
+    assert str(row["remove"].cget("state")) == "normal"
+    assert ours in row["tip"]._text
+
+
+def test_update_passes_the_managed_copy_not_conda(
+        tk_root, mock_config, mocker, tmp_path, fake_home, wait_for):
+    """uv tool upgrade must see ~/.local/bin, not Scripts\\ruff.exe."""
+    from helpers import install_analyzers
+    conda = tmp_path / "miniconda3" / "Scripts" / "ruff.exe"
+    conda.parent.mkdir(parents=True)
+    conda.write_text("", encoding="utf-8")
+    uv_bin = os.path.join(os.path.expanduser("~"), ".local", "bin")
+    os.makedirs(uv_bin, exist_ok=True)
+    ours = os.path.join(uv_bin, "ruff.exe")
+    with open(ours, "w", encoding="utf-8"):
+        pass
+    mock_config.raw["ruff_exe"] = str(conda)
+    mocker.patch.object(install_analyzers, "availability",
+                        return_value=("ok", str(tmp_path / "uv.exe")))
+    seen = {}
+
+    def fake_update(spec, on_log=None, *, exe=""):
+        seen["exe"] = exe
+        return True, "ok"
+
+    mocker.patch.object(install_analyzers, "update", fake_update)
+    dialog = _analyzer_dialog(tk_root, mock_config, mocker)
+    dialog._on_analyzer_primary("ruff")
+    wait_for(lambda: "exe" in seen)
+    assert seen["exe"] == ours
+
+
+def test_finish_install_points_config_at_the_uv_copy(
+        tk_root, mock_config, mocker, fake_home):
+    uv_bin = os.path.join(os.path.expanduser("~"), ".local", "bin")
+    os.makedirs(uv_bin, exist_ok=True)
+    ours = os.path.join(uv_bin, "ruff.exe")
+    with open(ours, "w", encoding="utf-8"):
+        pass
+    dialog = _analyzer_dialog(tk_root, mock_config, mocker)
+    dialog._finish_analyzer("ruff", "install", True)
+    assert mock_config.raw["ruff_exe"] == ours
+    assert mock_config._saved is True
+
+
+def test_finish_uninstall_clears_only_a_managed_config_path(
+        tk_root, mock_config, mocker, tmp_path, fake_home):
+    conda = tmp_path / "miniconda3" / "Scripts" / "ruff.exe"
+    conda.parent.mkdir(parents=True)
+    conda.write_text("", encoding="utf-8")
+    mock_config.raw["ruff_exe"] = str(conda)
+    dialog = _analyzer_dialog(tk_root, mock_config, mocker)
+    dialog._finish_analyzer("ruff", "uninstall", True)
+    assert mock_config.raw["ruff_exe"] == str(conda)
+
+    uv_bin = os.path.join(os.path.expanduser("~"), ".local", "bin")
+    os.makedirs(uv_bin, exist_ok=True)
+    ours = os.path.join(uv_bin, "ruff.exe")
+    with open(ours, "w", encoding="utf-8"):
+        pass
+    mock_config.raw["ruff_exe"] = ours
+    dialog._finish_analyzer("ruff", "uninstall", True)
+    assert mock_config.raw["ruff_exe"] == ""
 
 
 def test_a_uv_ruff_still_offers_update(
