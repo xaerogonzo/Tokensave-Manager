@@ -19,7 +19,7 @@ import pytest
 from helpers import install_analyzers as installers
 from helpers.install_analyzers import (
     MANAGER_MISSING, MANAGERS, ManagerSpec, availability, command_hint,
-    install, manager_for, uninstall, update,
+    install, managed_here, manager_for, uninstall, update,
 )
 from helpers.headless_analyzers import ANALYZERS, BY_KEY
 
@@ -340,3 +340,66 @@ def test_a_fallback_directory_is_probed_when_path_does_not_know(monkeypatch,
     state, exe = resolve(spec, "")
     assert state == READY
     assert exe == os.path.join(str(tmp_path), "ruff.exe")
+
+
+class TestManagedHere:
+    """Update/Remove must not claim a binary this installer did not write."""
+
+    def test_a_uv_shim_in_local_bin_is_ours(self, fake_home):
+        exe = os.path.join(os.path.expanduser("~"), ".local", "bin", "ruff.exe")
+        os.makedirs(os.path.dirname(exe), exist_ok=True)
+        with open(exe, "w", encoding="utf-8"):
+            pass
+        assert managed_here(BY_KEY["ruff"], exe) is True
+
+    def test_a_conda_script_is_not_ours(self, tmp_path):
+        exe = tmp_path / "miniconda3" / "Scripts" / "ruff.exe"
+        exe.parent.mkdir(parents=True)
+        exe.write_text("", encoding="utf-8")
+        assert managed_here(BY_KEY["ruff"], str(exe)) is False
+
+    def test_an_npm_global_shim_is_ours(self, monkeypatch, tmp_path):
+        npm = tmp_path / "npm"
+        npm.mkdir()
+        exe = npm / "pyright.cmd"
+        exe.write_text("", encoding="utf-8")
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        assert managed_here(BY_KEY["pyright"], str(exe)) is True
+
+    def test_update_refuses_a_foreign_binary_without_spawning(
+            self, tmp_path, monkeypatch):
+        exe = tmp_path / "Scripts" / "ruff.exe"
+        exe.parent.mkdir(parents=True)
+        exe.write_text("", encoding="utf-8")
+
+        def explode(*_a, **_k):                       # pragma: no cover
+            raise AssertionError("uv was spawned for a conda ruff")
+
+        monkeypatch.setattr(installers.subprocess, "run", explode)
+        ok, log = update(BY_KEY["ruff"], exe=str(exe))
+        assert ok is False
+        assert "not installed with uv" in log
+        assert "uv tool install ruff" in log
+
+    def test_update_without_an_exe_still_runs_the_verb(
+            self, tmp_path, monkeypatch):
+        """Callers that do not know the binary keep the old spawn path."""
+        uv = tmp_path / "uv.exe"
+        uv.write_text("", encoding="utf-8")
+        spec = MANAGERS["uv"]
+        monkeypatch.setitem(
+            MANAGERS, "uv",
+            ManagerSpec(key=spec.key, label=spec.label, detect=lambda: str(uv),
+                        install=spec.install, update=spec.update,
+                        uninstall=spec.uninstall,
+                        install_manager_hint=spec.install_manager_hint))
+        seen = {}
+
+        def fake(argv, **kwargs):
+            seen["argv"] = argv
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        monkeypatch.setattr(installers.subprocess, "run", fake)
+        ok, _log = update(BY_KEY["ruff"])
+        assert ok is True
+        assert seen["argv"][1:] == ["tool", "upgrade", "ruff"]

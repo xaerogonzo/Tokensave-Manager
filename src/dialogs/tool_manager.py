@@ -466,6 +466,7 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
             state, exe = _analyzer_state(spec, self._cfg)
             can_install, detail = installers.availability(spec)
             busy = self._analyzer_busy[key]
+            owned = state == READY and installers.managed_here(spec, exe)
 
             if state == READY:
                 text, colour = "ready · %s" % exe, C["green"]
@@ -477,6 +478,11 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
                     manager = installers.manager_for(spec)
                     text += ("  ·  update/remove need %s"
                              % (manager.label if manager else "an install route"))
+                elif not owned:
+                    manager = installers.manager_for(spec)
+                    label = manager.label if manager else "this installer"
+                    text += ("  ·  not a %s install (update/remove disabled)"
+                             % label)
             elif state == MISSING:
                 # A configured path that is not there. Distinct from absence,
                 # and the one state here that is genuinely an error.
@@ -501,9 +507,10 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
             widgets["primary"].configure(
                 text="Update" if state == READY else "Install",
                 state=(tk.NORMAL if can_install == "ok" and not busy
+                       and (owned if state == READY else True)
                        else tk.DISABLED))
             widgets["remove"].configure(
-                state=(tk.NORMAL if state == READY and can_install == "ok"
+                state=(tk.NORMAL if owned and can_install == "ok"
                        and not busy else tk.DISABLED))
             # Always live: pointing at a binary is how a row reporting "not
             # installed" gets corrected, so gating it on `installed` would
@@ -514,8 +521,12 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
 
     def _on_analyzer_primary(self, key: str) -> None:
         """Install when absent, update when present. One button, two verbs."""
+        from helpers import install_analyzers as installers
         from helpers.headless_analyzers import BY_KEY, READY
-        state, _exe = _analyzer_state(BY_KEY[key], self._cfg)
+        spec = BY_KEY[key]
+        state, exe = _analyzer_state(spec, self._cfg)
+        if state == READY and not installers.managed_here(spec, exe):
+            return
         self._on_analyzer_action(key, "update" if state == READY else "install")
 
     def _on_analyzer_action(self, key: str, verb: str) -> None:
@@ -531,14 +542,17 @@ class ToolManagerDialog(UiPumpMixin, tk.Toplevel):
         if self._analyzer_busy.get(key):
             return
         spec = BY_KEY[key]
+        _state, exe = _analyzer_state(spec, self._cfg)
         self._analyzer_busy[key] = True
         self._refresh_analyzers()
         self._log("%s: %s…" % (spec.label, verb))
 
         def worker() -> None:
             try:
-                ok, log = getattr(installers, verb)(
-                    spec, on_log=self._log_threadsafe)
+                kwargs = {"on_log": self._log_threadsafe}
+                if verb in ("update", "uninstall"):
+                    kwargs["exe"] = exe
+                ok, log = getattr(installers, verb)(spec, **kwargs)
                 self._post(self._log, "%s: %s %s" % (
                     spec.label, verb, "succeeded" if ok else "FAILED"))
                 if not ok:

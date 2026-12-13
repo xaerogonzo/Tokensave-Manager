@@ -32,6 +32,12 @@ command, rather than offering a button that fails. That is the same posture
 `settings_pyscope` takes, and the reason `_build_tool_row(actions=False)`
 exists.
 
+**A binary on PATH is not the same as a binary this Manager installed.**
+`resolve` will report conda's `Scripts\\ruff.exe` as ready, and `uv` will
+still be present, so Update used to run `uv tool upgrade ruff` and fail
+with "ruff is not installed". Update and Remove only act on a binary that
+lives in the directory this installer writes to (`fallback_dirs`).
+
 Every call takes the package manager's **absolute path**, resolved by the
 caller. A bare `npm` or `uv` raises `WinError 2` from Python on Windows even
 though it works in a shell — `CreateProcess` appends only `.exe` and ignores
@@ -43,6 +49,7 @@ No Tk. Safe to call from a worker thread.
 from __future__ import annotations
 
 import dataclasses
+import os
 import subprocess
 from typing import Callable, Optional, Tuple
 
@@ -119,8 +126,6 @@ def _run(manager: ManagerSpec, exe: str, args: list,
 
     `exe` must be an absolute path; see the module docstring on bare names.
     """
-    import os
-
     if not exe or not os.path.isfile(exe):
         return False, "%s not found at: %r" % (manager.label, exe)
 
@@ -180,6 +185,42 @@ def availability(spec) -> Tuple[str, str]:
     return "ok", exe
 
 
+def managed_here(spec, exe: str) -> bool:
+    """True iff *exe* is the binary our installer would create or replace.
+
+    Compared against ``spec.fallback_dirs`` (the directories ``install``
+    actually writes to), not against PATH. A conda ``Scripts\\ruff.exe`` is
+    ready for analysis and still not ours; ``uv tool upgrade`` would refuse
+    it, and offering the button is how that refusal reached the log.
+    """
+    if not exe:
+        return False
+    found = os.path.normcase(os.path.abspath(exe))
+    parent = os.path.dirname(found)
+    for directory in getattr(spec, "fallback_dirs", ()) or ():
+        base = os.path.normcase(os.path.abspath(
+            os.path.expandvars(os.path.expanduser(directory))))
+        if parent == base:
+            return True
+    return False
+
+
+def _refuse_unmanaged(spec, exe: str, verb: str):
+    """``(False, reason)`` when *exe* is ready but not ours; else ``None``."""
+    if not exe or managed_here(spec, exe):
+        return None
+    manager = manager_for(spec)
+    label = manager.label if manager else "this installer"
+    return (False,
+            "%s is at %s, which was not installed with %s.\n"
+            "%s here only manages a %s install (under %s). "
+            "Update that copy with its own package manager, or Locate a "
+            "%s-managed binary. To add one: %s"
+            % (spec.label, exe, label, verb.capitalize(), label,
+               ", ".join(getattr(spec, "fallback_dirs", ()) or ("(none)",)),
+               label, command_hint(spec)))
+
+
 def command_hint(spec) -> str:
     """The exact command a person would run. Shown, never auto-executed.
 
@@ -212,9 +253,15 @@ def install(spec, on_log=None) -> Tuple[bool, str]:
     return _act(spec, "install", on_log)
 
 
-def update(spec, on_log=None) -> Tuple[bool, str]:
+def update(spec, on_log=None, *, exe: str = "") -> Tuple[bool, str]:
+    refused = _refuse_unmanaged(spec, exe, "update")
+    if refused is not None:
+        return refused
     return _act(spec, "update", on_log)
 
 
-def uninstall(spec, on_log=None) -> Tuple[bool, str]:
+def uninstall(spec, on_log=None, *, exe: str = "") -> Tuple[bool, str]:
+    refused = _refuse_unmanaged(spec, exe, "remove")
+    if refused is not None:
+        return refused
     return _act(spec, "uninstall", on_log)

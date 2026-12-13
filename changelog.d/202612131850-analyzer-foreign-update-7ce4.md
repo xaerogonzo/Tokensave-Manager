@@ -1,0 +1,2 @@
+### Fixed
+- (tools) **Tool Manager no longer offers Update/Remove for a ruff it did not install.** A conda `Scripts\ruff.exe` made the row green and the button live, then `uv tool upgrade ruff` failed with "ruff is not installed". Update and Remove now act only on a binary in the directory this installer writes (`~/.local/bin` for ruff, `%APPDATA%\npm` for pyright and markdownlint); the row still says ready so Run checks can use the conda copy.
