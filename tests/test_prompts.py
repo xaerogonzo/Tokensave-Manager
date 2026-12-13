@@ -125,6 +125,8 @@ def test_integration_audit_uses_release_notes_not_changelog_tool():
     assert audit is not None, "Integration audit snippet not found"
     assert "gh release view" in audit
     assert "Call tokensave_changelog" not in audit
+    assert "tokensave-dev/tokensave-cli" in audit
+    assert "aovestdipaperino/tokensave" not in audit
 
 
 # ── tokensave 7.14: core toolset + tokensave_rename ──────────────────────────
@@ -147,6 +149,18 @@ def test_v714_tool_has_a_snippet(tool):
         f"no snippet references {tool}"
 
 
+@pytest.mark.parametrize("tool", [
+    "tokensave_search_batch",
+    "tokensave_knowledge",
+    "tokensave_create_file",
+    "tokensave_vuln_reachability",
+    "tokensave_dotnet",
+])
+def test_v717_to_v719_tool_has_a_snippet(tool):
+    assert re.search(rf"\b{re.escape(tool)}\b", _all_bodies()), \
+        f"no snippet references {tool}"
+
+
 _CORE_TOOLS = {
     "tokensave_context", "tokensave_search", "tokensave_status",
     "tokensave_read", "tokensave_body", "tokensave_files",
@@ -160,7 +174,9 @@ def test_a_snippet_using_a_hidden_tool_says_how_to_get_it():
     # non-core tools must carry the tokensave_more instruction.
     for title, body in PROMPT_SNIPPETS:
         if not re.search(r"Safe rename|Who builds|Type family|signature or"
-                         r" similar|Pre-commit quality|Port progress", title):
+                         r" similar|Pre-commit quality|Port progress|"
+                         r"Call chain|Batch symbol|imported OKF|"
+                         r"Create a file|Advisory reachability|C# strings", title):
             continue
         used = set(re.findall(r"\btokensave_[a-z_]+", body)) - _CORE_TOOLS
         if used:

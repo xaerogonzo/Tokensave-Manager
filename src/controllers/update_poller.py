@@ -87,7 +87,7 @@ class UpdatePollerController:
 
     # GitHub releases API endpoint for tokensave.
     _RELEASES_API = (
-        "https://api.github.com/repos/aovestdipaperino/tokensave/releases/latest"
+        "https://api.github.com/repos/tokensave-dev/tokensave-cli/releases/latest"
     )
 
     # How long the integration check waits for the main thread to record the
@@ -477,7 +477,7 @@ class UpdatePollerController:
         "STEP 1 — The report's '### Upgrade span' Coverage line is the required\n"
         "  set of tokensave versions. For EVERY version listed, including\n"
         "  [skipped] ones, read the full release notes (`gh release view vX.Y.Z\n"
-        "  --repo aovestdipaperino/tokensave`; the report may truncate them).\n"
+        "  --repo tokensave-dev/tokensave-cli`; the report may truncate them).\n"
         "  FROM is context, not a version to review. If the State is UNKNOWN,\n"
         "  STALE or PARTIAL, flag the gap rather than assuming continuity. List\n"
         "  every new tool, removed tool, and CLI/schema change, per version.\n"

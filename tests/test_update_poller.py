@@ -479,7 +479,7 @@ class TestReleasesAPI:
 
     def test_releases_api_endpoint(self):
         """Test that _RELEASES_API points to correct GitHub endpoint."""
-        expected = "https://api.github.com/repos/aovestdipaperino/tokensave/releases/latest"
+        expected = "https://api.github.com/repos/tokensave-dev/tokensave-cli/releases/latest"
         assert UpdatePollerController._RELEASES_API == expected
 
 

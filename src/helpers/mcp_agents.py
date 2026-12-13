@@ -173,9 +173,10 @@ _TOKENSAVE_AGENTS: tuple = (
 # consulted only for detection — e.g. Copilot registers in both VS Code's
 # mcp.json and ~/.copilot/mcp-config.json.
 #
-# Paths transcribed from `tokensave doctor`'s own output, which prints the
-# destination it checks for every integration — authoritative, and cheaper
-# than shelling out per agent.
+# Paths transcribed from `tokensave doctor` (tokensave 7.19.1). The first
+# recipe is what install writes; later ones are leftovers still read for
+# detection (Antigravity migrated off `.gemini/antigravity/`; Kilo also
+# reads `kilo.json`).
 #
 # Kept as a table rather than an if-chain: 20 branches would blow the
 # cyclomatic-complexity cap in BASIC_INSTRUCTIONS Rule A.
@@ -196,8 +197,10 @@ _TOKENSAVE_AGENT_PATHS: dict = {
     "roo-code":    ((["appdata"], "Code", "User", "globalStorage",
                      "rooveterinaryinc.roo-cline", "settings",
                      "cline_mcp_settings.json"),),
-    "antigravity": ((["home"], ".gemini", "antigravity", "mcp_config.json"),),
-    "kilo":        ((["home"], ".config", "kilo", "kilo.jsonc"),),
+    "antigravity": ((["home"], ".gemini", "config", "mcp_config.json"),
+                    (["home"], ".gemini", "antigravity", "mcp_config.json")),
+    "kilo":        ((["home"], ".config", "kilo", "kilo.jsonc"),
+                    (["home"], ".config", "kilo", "kilo.json")),
     "kiro":        ((["home"], ".kiro", "settings", "mcp.json"),),
     "kimi":        ((["home"], ".kimi", "mcp.json"),),
     "vibe":        ((["home"], ".vibe", "config.toml"),),

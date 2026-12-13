@@ -2,7 +2,7 @@
 
 > This document describes the internal architecture of `tokensave.exe` — the third-party
 > code-intelligence tool this project depends on. It is based on public documentation at
-> https://tokensave.dev and https://github.com/aovestdipaperino/tokensave.
+> https://tokensave.dev and https://github.com/tokensave-dev/tokensave-cli.
 > The source is not available here; this is a reference for understanding how the tool works.
 
 ---

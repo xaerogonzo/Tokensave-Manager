@@ -851,7 +851,7 @@ def _auto_archive_resolved(number: int, title: str) -> "str | None":
 
 # ── Main report ────────────────────────────────────────────────────────────────
 
-_DEFAULT_REPO = "aovestdipaperino/tokensave"
+_DEFAULT_REPO = "tokensave-dev/tokensave-cli"
 
 
 def _tracked_repo() -> str:

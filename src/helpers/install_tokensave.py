@@ -32,10 +32,10 @@ import zipfile
 from typing import Callable, Optional, Tuple
 
 _GITHUB_RELEASES_API = (
-    "https://api.github.com/repos/aovestdipaperino/tokensave/releases/latest"
+    "https://api.github.com/repos/tokensave-dev/tokensave-cli/releases/latest"
 )
 _RELEASES_HUMAN_URL = (
-    "https://github.com/aovestdipaperino/tokensave/releases/latest"
+    "https://github.com/tokensave-dev/tokensave-cli/releases/latest"
 )
 # Asset filename pattern for Windows binaries (verified live on the
 # tokensave releases page on 2026-05-27).

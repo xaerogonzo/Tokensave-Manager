@@ -108,6 +108,12 @@ def test_missing_issues_dir_returns_none(tmp_path, monkeypatch):
     assert mod._find_issue_doc(419) is None
 
 
+def test_default_tracked_repo_is_canonical_cli():
+    """Live gh queries must hit tokensave-dev, not the old mirror org."""
+    mod = _load_script_module()
+    assert mod._DEFAULT_REPO == "tokensave-dev/tokensave-cli"
+
+
 # ── the real repo docs stay matchable ─────────────────────────────────────────
 
 #: Docs whose citation form broke the original pattern, pinned by NAME rather

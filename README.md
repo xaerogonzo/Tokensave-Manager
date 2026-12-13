@@ -2,7 +2,7 @@
 
 A Windows GUI for managing your Claude Code / Claude Desktop projects: code-graph indexing, git operations, project scaffolding, and `.gitignore` editing — all from one place. Built with Python + tkinter, styled with Catppuccin Mocha.
 
-The manager supports **two code-graph backends as equal citizens**: [tokensave](https://github.com/aovestdipaperino/tokensave) (bundled) and [CodeGraph](https://github.com/colbymchenry/codegraph) (optional, installed via npm). A single project can use either or both — they don't conflict.
+The manager supports **two code-graph backends as equal citizens**: [tokensave](https://github.com/tokensave-dev/tokensave-cli) (bundled) and [CodeGraph](https://github.com/colbymchenry/codegraph) (optional, installed via npm). A single project can use either or both — they don't conflict.
 
 If you use Claude across several projects, this is the control panel: switch active projects, sync indexes, scaffold new projects with Claude instruction templates, manage git history and `.gitignore`, create GitHub releases — all without touching the command line.
 
@@ -59,7 +59,7 @@ Both tools below produce these results. The differences are in distribution, syn
 
 ### tokensave
 
-- **Source**: [github.com/aovestdipaperino/tokensave](https://github.com/aovestdipaperino/tokensave)
+- **Source**: [github.com/tokensave-dev/tokensave-cli](https://github.com/tokensave-dev/tokensave-cli)
 - **Distributed as**: standalone Windows `.exe` (bundle whatever the project ships)
 - **DB location**: `.tokensave/tokensave.db` inside each indexed project
 - **MCP tools**: `tokensave_search`, `tokensave_context`, `tokensave_callers`, `tokensave_callees`, `tokensave_impact`, `tokensave_node`, `tokensave_files`, `tokensave_status`, `tokensave_changelog`, `tokensave_health` (with `details=true` for per-dimension sub-scores), `tokensave_redundancy` (AST-level functional duplicate detector), `tokensave_call_chain`, `tokensave_find_exact_symbol`, `tokensave_file_dependents`, plus ~40 others (TODOs, dead code, doc coverage, complexity, etc.). Requires **tokensave v6.0.0+**
@@ -196,7 +196,7 @@ The manager's design philosophy: **never force a choice you don't want to make**
 ## Requirements
 
 - **Windows 10 / 11** (NTFS required for shadow links; everything else works on any NTFS volume)
-- **tokensave.exe** — the tokensave binary (not bundled; [get it here](https://github.com/aovestdipaperino/tokensave))
+- **tokensave.exe** — the tokensave binary (not bundled; [get it here](https://github.com/tokensave-dev/tokensave-cli))
 - **Git for Windows** — [git-scm.com/download/win](https://git-scm.com/download/win) — required for all Git tab features
 - **Node.js 18+** (optional) — only needed if you want to use [CodeGraph](https://github.com/colbymchenry/codegraph) as an alternative or complementary code-graph tool. The manager has an "Install via npm" button in Settings → Integrations → CodeGraph that runs `npm install -g @colbymchenry/codegraph` for you
 
@@ -1173,4 +1173,4 @@ for the v4.13 decision tree ("when should I add tests?").
 
 Created by **Alexander L Corthell**
 
-Built with Python, tkinter, [Catppuccin Mocha](https://github.com/catppuccin/catppuccin), and [tokensave](https://github.com/aovestdipaperino/tokensave).
+Built with Python, tkinter, [Catppuccin Mocha](https://github.com/catppuccin/catppuccin), and [tokensave](https://github.com/tokensave-dev/tokensave-cli).

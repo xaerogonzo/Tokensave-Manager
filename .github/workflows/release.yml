@@ -111,7 +111,7 @@ jobs:
       - name: Install tokensave 7.16.0
         shell: pwsh
         run: |
-          $url = "https://github.com/aovestdipaperino/tokensave/releases/download/v7.16.0/tokensave-v7.16.0-x86_64-windows.zip"
+          $url = "https://github.com/tokensave-dev/tokensave-cli/releases/download/v7.16.0/tokensave-v7.16.0-x86_64-windows.zip"
           $expected = "43532f8130a9ea964b431b5d521b55e065ebc6cde02b3d7a7f9a1caea402fa3c"
           $zip = Join-Path $env:RUNNER_TEMP "tokensave.zip"
           Invoke-WebRequest -Uri $url -OutFile $zip

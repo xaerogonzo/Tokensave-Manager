@@ -98,6 +98,8 @@ def test_the_smoke_has_a_real_tokensave_pinned_by_version_and_hash():
     assert re.search(r'\$expected = "[0-9a-f]{64}"', install)
     assert "Get-FileHash" in install and "throw" in install
     assert "download/v7.16.0/" in install and "TOKENSAVE_EXE=" in install
+    assert "tokensave-dev/tokensave-cli" in install
+    assert "aovestdipaperino/tokensave" not in install
 
 
 def test_the_python_build_tools_are_pinned_to_versions():

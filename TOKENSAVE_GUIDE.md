@@ -562,7 +562,7 @@ AUTO-SYNC           tokensave daemon --enable-autostart
 
 ---
 
-*Sources: https://tokensave.dev · https://github.com/aovestdipaperino/tokensave*
+*Sources: https://tokensave.dev · https://github.com/tokensave-dev/tokensave-cli*
 
 ---
 

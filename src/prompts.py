@@ -361,10 +361,14 @@ PROMPT_SNIPPETS: list[tuple[str, str]] = [
     (
         "🔗  Call chain between two symbols",
         "Find the shortest directed call chain from [[source symbol]] "
-        "to [[target symbol]] using tokensave_call_chain. If a direct "
-        "path exists, show it as A → B → … → Z with file:line for each "
-        "hop. If no path, explain why (different subsystem, async "
-        "dispatch, etc.) and suggest the most likely indirect route via "
+        "to [[target symbol]] using tokensave_call_chain. Call "
+        "tokensave_more (area=navigate) if it is not listed. Pass from= "
+        "and to= by symbol name (from_id / to_id still win). Default "
+        "follow is calls; follow=\"any\" walks every stored edge kind "
+        "either way. A name that matches several symbols lists them "
+        "under unresolved — re-call by node ID. If a direct path exists, "
+        "show it as A → B → … → Z with file:line for each hop. If no "
+        "path, explain why and suggest an indirect route via "
         "tokensave_callers + tokensave_callees."
     ),
     (
@@ -548,9 +552,11 @@ PROMPT_SNIPPETS: list[tuple[str, str]] = [
         "edit | memory | all]] to list the rest for this session, then "
         "report which of these you can now see: tokensave_module_api, "
         "tokensave_node, tokensave_affected, tokensave_todos, "
-        "tokensave_hotspots, tokensave_health. Do not fall back to Read or "
-        "Grep because a tool was missing from the list — ask for its area "
-        "first."
+        "tokensave_hotspots, tokensave_health, tokensave_search_batch, "
+        "tokensave_knowledge, tokensave_create_file, "
+        "tokensave_vuln_reachability, tokensave_dotnet. Do not fall back "
+        "to Read or Grep because a tool was missing from the list — ask "
+        "for its area first."
     ),
     (
         "🏷  Safe rename",
@@ -576,8 +582,8 @@ PROMPT_SNIPPETS: list[tuple[str, str]] = [
         "  2. tokensave_read mode=map file=[[path]] — the file's symbols, "
         "when you do not yet know which one.\n"
         "  3. tokensave_read mode=lines lines=A-B — only the range you "
-        "need. Use the harness Read only for the range you are about to "
-        "Edit.\n\n"
+        "need (start/end or start_line/end_line are aliases). Use the "
+        "harness Read only for the range you are about to Edit.\n\n"
         "If tokensave_body returns a candidate list instead of a body, the "
         "name is ambiguous: re-call with Type.Member or the node_id.\n\n"
         "Output: the answer, with file:line for every claim."
@@ -654,6 +660,76 @@ PROMPT_SNIPPETS: list[tuple[str, str]] = [
         "dependencies already ported, plus the percentage done."
     ),
 
+    # ─────────────────────── 🧰 v7.17–v7.19 NEW TOOLS ──────────────────────
+    (
+        "🧭  Batch symbol search",
+        "Look up several names in one call. Call tokensave_more "
+        "(area=navigate) if tokensave_search_batch is not listed.\n\n"
+        "  1. tokensave_search_batch with queries=[[name1, name2, …]], "
+        "shared path_include and language filters.\n"
+        "  2. Set literal=true when you want exact text rather than "
+        "ranked definitions.\n"
+        "  3. tokensave_callers on the best hit (pass ids=true).\n\n"
+        "Results stay in query order. Output: one row per query with "
+        "file:line, and which query returned nothing."
+    ),
+    (
+        "📚  Search imported OKF knowledge",
+        "Search Open Knowledge Format bundles already imported into "
+        "this project. Call tokensave_more (area=memory) if "
+        "tokensave_knowledge is not listed.\n\n"
+        "  1. tokensave_knowledge for [[concept, tag or file]].\n"
+        "  2. Follow links and backlinks; note status, trust tier and "
+        "freshness. current_only skips superseded concepts.\n"
+        "  3. For each tokensave_path / graphify_source_file target, "
+        "say whether the file is indexed.\n\n"
+        "If the tool only returns a hint, import first with "
+        "`tokensave okf import`. Output: concept | files | indexed?"
+    ),
+    (
+        "📝  Create a file and index it",
+        "Create [[path]] and have it indexed in the same step. Call "
+        "tokensave_more (area=edit) if tokensave_create_file is not "
+        "listed.\n\n"
+        "  1. tokensave_create_file path=[[path]] content=[[content]] "
+        "(overwrite only if I said so).\n"
+        "  2. The path must stay inside the project root, never .git "
+        "or tokensave state, and must not replace a directory.\n"
+        "  3. tokensave_search the new symbol to confirm it is "
+        "indexed.\n\n"
+        "Output: whether the file was indexed, and file:line of the "
+        "new definition."
+    ),
+    (
+        "🛡  Advisory reachability",
+        "Check whether known dependency advisories actually reach "
+        "this code. Call tokensave_more (area=analysis) if "
+        "tokensave_vuln_reachability is not listed.\n\n"
+        "  1. tokensave_vuln_reachability (or `tokensave "
+        "vuln-reachability`) for [[project]].\n"
+        "  2. Classify each advisory: reachable, imported-not-called, "
+        "not-reachable, or unknown.\n"
+        "  3. Use --online / TOKENSAVE_OSV_ONLINE=1 only when I ask "
+        "to refresh OSV; only ecosystem, name and version leave the "
+        "machine.\n\n"
+        "Output: advisory | package | class | evidence file:line."
+    ),
+    (
+        "🔡  C# strings and embedded SQL",
+        "Inventory C# string literals or SQL embedded in them. Call "
+        "tokensave_more (area=analysis) if tokensave_dotnet is not "
+        "listed.\n\n"
+        "  1. tokensave_dotnet kind=strings for [[C# project]], with "
+        "category filter if I named one (ui, dialog, exception, "
+        "logging, path, url).\n"
+        "  2. For SQL, tokensave_dotnet SQL mode — ranges and "
+        "candidates, never SQL bodies or literal values.\n"
+        "  3. Check skipped files before treating the list as "
+        "complete.\n\n"
+        "Output: category | enclosing symbol | file:line, plus skipped "
+        "files."
+    ),
+
     # ─────────────────────── 🔄 UPGRADE INTEGRATION ──────────────────────────
     (
         "🔄  Integration audit (after upgrade)",
@@ -670,7 +746,7 @@ PROMPT_SNIPPETS: list[tuple[str, str]] = [
         "  including those marked [skipped] (e.g. v7.13.0 -> v7.14.1 skips\n"
         "  v7.14.0), read the full upstream release notes — the report\n"
         "  truncates long notes and says so:\n"
-        "    gh release view vX.Y.Z --repo aovestdipaperino/tokensave\n"
+        "    gh release view vX.Y.Z --repo tokensave-dev/tokensave-cli\n"
         "  (or fetch CHANGELOG.md from that repo). The FROM version is\n"
         "  context only, not a version to review. If the span State is\n"
         "  UNKNOWN, STALE or PARTIAL, say so and ask me for the version I\n"

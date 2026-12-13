@@ -21,11 +21,22 @@ _SRC = os.path.join(os.path.dirname(__file__), "..", "src")
 sys.path.insert(0, os.path.abspath(_SRC))
 
 from helpers.install_tokensave import (                     # noqa: E402
+    _GITHUB_RELEASES_API,
+    _RELEASES_HUMAN_URL,
     _is_safe_zip_member,
     extract_tokensave_zip,
     is_manager_installed,
     latest_tokensave_release,
 )
+
+
+class TestCanonicalGithubRepo(unittest.TestCase):
+
+    def test_releases_urls_use_tokensave_dev_cli(self):
+        for url in (_GITHUB_RELEASES_API, _RELEASES_HUMAN_URL):
+            self.assertIn("tokensave-dev/tokensave-cli", url)
+            self.assertNotIn("aovestdipaperino/tokensave", url)
+        self.assertTrue(_GITHUB_RELEASES_API.endswith("/releases/latest"))
 
 
 class TestIsSafeZipMember(unittest.TestCase):
