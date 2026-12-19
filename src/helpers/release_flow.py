@@ -130,6 +130,8 @@ class FlowConfig:
     checklist: str = ""
     tag_message: str = "Release {version}"
     source: str = "defaults"
+    #: What was wrong with `release-flow.json`. Any entry blocks the plan.
+    problems: "tuple[str, ...]" = ()
 
 
 def _guess(path: str, script: str, *args: str) -> "tuple[str, ...]":
@@ -137,6 +139,10 @@ def _guess(path: str, script: str, *args: str) -> "tuple[str, ...]":
         if os.path.isfile(os.path.join(path, folder, script)):
             return ("python", f"{folder}/{script}") + args
     return ()
+
+
+def _broken(defaults: dict, problem: str) -> "tuple[FlowConfig, list[str]]":
+    return FlowConfig(**defaults, problems=(problem,)), [problem]
 
 
 def load_config(path: str) -> "tuple[FlowConfig, list[str]]":
@@ -153,9 +159,9 @@ def load_config(path: str) -> "tuple[FlowConfig, list[str]]":
         with open(file, encoding="utf-8-sig") as handle:
             raw = json.load(handle)
     except (OSError, ValueError) as exc:
-        return FlowConfig(**defaults), [f"{CONFIG_FILE} could not be read: {exc}; using defaults"]
+        return _broken(defaults, f"{CONFIG_FILE} could not be read: {exc}")
     if not isinstance(raw, dict):
-        return FlowConfig(**defaults), [f"{CONFIG_FILE} must hold a JSON object; using defaults"]
+        return _broken(defaults, f"{CONFIG_FILE} must hold a JSON object")
     problems = [f"{CONFIG_FILE}: unknown key {k!r}" for k in raw if k not in _KEYS]
     values = dict(defaults)
     for key in _KEYS & raw.keys():
@@ -174,7 +180,7 @@ def load_config(path: str) -> "tuple[FlowConfig, list[str]]":
     except re.error as exc:
         problems.append(f"{CONFIG_FILE}: tag_pattern is not a valid regex ({exc}); using the default")
         values.pop("tag_pattern", None)
-    return FlowConfig(**values, source=CONFIG_FILE), problems
+    return FlowConfig(**values, source=CONFIG_FILE, problems=tuple(problems)), problems
 
 
 def read_version(path: str, cfg: FlowConfig) -> "tuple[str, str]":
@@ -316,6 +322,8 @@ def gather(env: Env, path: str, cfg: FlowConfig, tag: str = "") -> Preflight:
     pre = Preflight()
     st = pre.state
     add = pre.checks.append
+    if cfg.problems:
+        add(Check("config", "release-flow.json", FAIL, "; ".join(cfg.problems), "fix the file, then refresh"))
 
     version, problem = read_version(path, cfg)
     if problem:
