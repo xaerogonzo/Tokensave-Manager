@@ -340,6 +340,15 @@ def test_config_not_json_falls_back_with_a_message(tmp_path):
     (tmp_path / "release-flow.json").write_text("{", encoding="utf-8")
     cfg, problems = rf.load_config(str(tmp_path))
     assert problems and cfg.source == "defaults"
+    assert cfg.problems == tuple(problems)
+
+
+def test_a_broken_config_blocks_the_plan(project):
+    (project / "release-flow.json").write_text("{", encoding="utf-8")
+    cfg, _ = rf.load_config(str(project))
+    pre = rf.gather(World().env(), str(project), cfg)
+    assert pre.verdict == "blocked"
+    assert not rf.make_plan(pre, cfg).steps
 
 
 def test_version_regex_and_missing_file(tmp_path):
