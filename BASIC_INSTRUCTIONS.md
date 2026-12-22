@@ -382,21 +382,20 @@ had those files (Fortuna Lab: a `project-baseline.md` and no gotchas at all).
 - **Lifecycles differ, on purpose.** The baseline is compiled and synced; the
   gotchas are synced to the existing fleet.
 
-### D1h2. The release flow reads and plans; it never publishes, and unknown is never a tick
+### D1h2. A release is two clicks; the Manager never publishes, and unknown is never a pass
 
-`helpers/release_flow.py`, `release_postcheck.py`, `release_profile.py`,
-`dialogs/release_ci_panel.py`. Opt-in per project by a `release-flow.json`.
+`helpers/release_run.py`, `release_bump.py`, `release_flow.py`, `release_postcheck.py`,
+`dialogs/release_run_dialog.py`. For a project whose `release.yml` drafts from a tag.
+The first version only printed tag commands and left the version bump, changelog, pull
+request and merge to the person; they found it useless on its first real release.
 
-- **Who makes the release files decides the flow, not the compiler.** Build
-  systems are rows of marker files (`release_profile`); never an `if nuitka`.
-- **Every check is ok/warn/fail/unknown/info and READY needs none of the middle
-  three.** No `gh`, offline or a missing script is `unknown`. A script run in a tree
-  that is not the tip is `unknown`, because it would judge other files.
-- **The plan is a whitelist** (create/move a LOCAL tag, push one tag, delete one
-  remote tag, delete one DRAFT release), pinned to origin's tip. `run_step`
-  re-reads the tip, re-checks the draft, and needs the tag typed for anything that
-  leaves the machine. No publish, force, branch push or `--cleanup-tag` exists to
-  be reached; a published release is refused.
+- **The approval covers one merge and one tag.** `Shipper` refuses without it, merges only
+  the approved commit (`--match-head-commit`), and pushes only that release's tag. No publish,
+  force or remote delete exists. This is the Manager acting on a click; agents still never push tags.
+- **The person's folder does not matter.** Files are prepared in a temporary checkout of
+  origin's default branch, and project settings are read from THAT checkout, not theirs.
+- **Every step is idempotent**, so Continue resumes after a failure or a restart.
+- **Checks that could not be read, or never appeared, stop the run.**
 - **The project's own scripts are the authority** on version and changelog rules.
 
 ### D1i. A Manager commit stages only what it can PROVE is its own

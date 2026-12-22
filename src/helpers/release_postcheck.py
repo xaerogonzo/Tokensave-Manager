@@ -7,24 +7,21 @@ Two kinds of evidence, kept apart because they are different claims:
     non-zero size, and that `SHA256SUMS.txt` names them (and, when GitHub reports a digest,
     that the hash agrees). Same three-valued statuses as `release_flow`: unreachable is
     `unknown`, never a tick.
-  * **Manual checklist** (`load_checklist`, ticks in `load_ticks`/`save_ticks`): what a person
-    must try on the downloaded installer. The pipeline runs the app; it does not draw a
-    molecule. The list is the PROJECT's (`checklist` in release-flow.json); the built-in list
-    is only the fallback for a project that has none.
+  * **Manual checklist** (`load_checklist`): what a person must try on the downloaded
+    installer. The pipeline runs the app; it does not draw a molecule. The list is the
+    PROJECT's (`checklist` in release-flow.json); the built-in list is only the fallback.
 
-The ticks are stored per tag under the repository's git common dir, so they are shared by every
-worktree of one clone and git can never track them. Nothing here publishes a release.
+Nothing here publishes a release.
 """
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import tempfile
 
 from helpers.release_flow import (
-    FAIL, INFO, OK, UNKNOWN, WARN, Check, Env, FlowConfig, Preflight, _json, _remote_tag, _tail,
+    FAIL, INFO, OK, UNKNOWN, WARN, Check, Env, FlowConfig, Preflight, _json, remote_tag, _tail,
 )
 
 #: Used only when the project names no checklist file.
@@ -64,45 +61,6 @@ def load_checklist(path: str, cfg: FlowConfig) -> "tuple[list[str], str]":
 
 
 # ── ticks ────────────────────────────────────────────────────────────────
-
-def _ticks_file(env: Env, path: str, tag: str) -> str:
-    res = env.call(path, ["git", "rev-parse", "--git-common-dir"])
-    if res.rc != 0 or not res.out.strip():
-        return ""
-    common = res.out.strip()
-    if not os.path.isabs(common):
-        common = os.path.join(path, common)
-    safe = re.sub(r"[^A-Za-z0-9._-]", "_", tag)
-    return os.path.join(os.path.normpath(common), "tokensave", f"release-{safe}.json")
-
-
-def load_ticks(env: Env, path: str, tag: str) -> "set[str]":
-    file = _ticks_file(env, path, tag)
-    try:
-        with open(file, encoding="utf-8") as handle:
-            data = json.load(handle)
-        return {t for t in data.get("ticked", []) if isinstance(t, str)}
-    except (OSError, ValueError, AttributeError, TypeError):
-        return set()
-
-
-def save_ticks(env: Env, path: str, tag: str, ticked: "set[str]") -> str:
-    """'' on success, else why not. Atomic: a crash never leaves half a file."""
-    file = _ticks_file(env, path, tag)
-    if not file:
-        return "not a git repository, so the ticks cannot be kept"
-    try:
-        os.makedirs(os.path.dirname(file), exist_ok=True)
-        tmp = file + ".tmp"
-        with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump({"tag": tag, "ticked": sorted(ticked)}, handle, indent=1)
-        os.replace(tmp, file)
-    except OSError as exc:
-        return str(exc)
-    return ""
-
-
-# ── machine checks ───────────────────────────────────────────────────────
 
 def _sums(text: str) -> "dict[str, str]":
     """`sha256sum` output: '<hash> <*| >name' per line -> {name: hash}."""
@@ -167,7 +125,7 @@ def verify_draft(env: Env, path: str, cfg: FlowConfig, pre: Preflight, expected_
 
 
 def _remote_sha(env: Env, path: str, tag: str) -> "tuple[str, str]":
-    sha, problem = _remote_tag(env, path, tag)
+    sha, problem = remote_tag(env, path, tag)
     return (sha, problem) if sha or problem else ("", f"{tag} is not on origin")
 
 
@@ -214,4 +172,3 @@ def _sums_check(env: Env, path: str, tag: str, sums_name: str, others: "list[str
     note = f"lists every file; hashes agree with GitHub's digest for {compared}" if compared else \
            "lists every file (GitHub gave no digest, so the hashes themselves were not compared)"
     return Check("sums", sums_name, OK if compared else WARN, note)
-

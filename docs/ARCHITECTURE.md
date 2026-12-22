@@ -91,7 +91,7 @@ Token Save Manager Source/
 │   │                              Runs beside a real Manager through scripts/drive/run_isolated.py
 │   │                              (scratch config, no lock, no request poller, no tray).
 │   │
-│   ├── helpers/                  170 modules of pure / IO helpers — no UI deps.
+│   ├── helpers/                  172 modules of pure / IO helpers — no UI deps.
 │   │   ├── config.py              _load_config, _save_config, _migrate_config
 │   │   ├── detection.py           _detect_git/_gh/_npm/_codegraph/_claude_cli,
 │   │   │                          _root_path/_label, _version_lt
@@ -176,11 +176,13 @@ Token Save Manager Source/
 │   │   │                          if the real AppId is registered. Launcher scripts/drive_installer.py
 │   │   ├── release_profile.py     Detect build system (Nuitka/PyInstaller rows), installer (Inno) and release profile
 │   │   │                          (`ci_draft` | `local_build`) from marker files, with the evidence for each
-│   │   ├── release_flow.py        Tag-only release flow: `release-flow.json` config, `gather` pre-flight (ok/warn/fail/
-│   │   │                          unknown), `make_plan` (whitelisted tag/push/delete shapes pinned to origin's tip),
-│   │   │                          `run_step` (re-reads the tip, typed confirmation). Never publishes
+│   │   ├── release_flow.py        `release-flow.json` config, `gather` pre-flight (ok/warn/fail/unknown) and the
+│   │   │                          whitelisted tag plan behind `release-guide`. Runs nothing
+│   │   ├── release_bump.py        The release's file edits: version everywhere it is written, changelog fold,
+│   │   │                          the `## [x.y.z]` section and its summary
+│   │   ├── release_run.py         `prepare` (temporary checkout) and `Shipper`: commit, PR, checks, merge, CI, tag,
+│   │   │                          build, draft check. Resumable; only after approval; never publishes or forces
 │   │   ├── release_postcheck.py   `verify_draft` (workflow run, draft, tag commit, assets, SHA256SUMS) + manual checklist
-│   │   │                          and per-tag ticks under the git common dir
 │   │   ├── release_starters.py    Opt-in release starters (templates/release/*.tmpl): explicit STARTERS
 │   │   │                          inventory, <<TOKEN>> catalogue with defaults, fail-closed render, per-kind
 │   │   │                          checks (Python compiles; workflow draft-only + SHA-pinned + no expression in
@@ -741,8 +743,8 @@ Token Save Manager Source/
 │   ├── dialogs/                   62 dialog / panel modules — a tk.Toplevel per file,
 │   │                          plus the panels the bigger dialogs are built from.
 │   │   ├── release_wizard.py      ReleaseWizardDialog + _ReleaseCtx (paired)
-│   │   ├── release_ci_panel.py    ReleaseCiPanel: pre-flight, tag commands (Copy/Run), Check draft, checklist; hosted by the
-│   │   │                          Wizard when `rfl.is_tag_only(path)` (drafting workflow AND release-flow.json)
+│   │   ├── release_run_dialog.py  ReleaseRunDialog: Prepare, edit the summary, Make release, watch the steps; used
+│   │   │                          for a project whose workflow drafts from a tag
 │   │   ├── mcp_config.py          MCPConfigDialog
 │   │   ├── ai_code_review.py      AICodeReviewDialog
 │   │   ├── git_commit.py          GitCommitDialog
@@ -1477,7 +1479,7 @@ GitTabController (standalone class, App._git)
     ├── cmd_git_delete_branch / _confirm_branch_delete / _do_delete_branch — safe/force delete with extracted confirm + remote-delete prompt helpers
     ├── cmd_github_setup          — GitHubSetupDialog for current/selected project
     ├── cmd_git_open_pr / cmd_git_merge_pr / _show_merge_pr_dialog / _do_merge_pr / _post_merge_pr_sync
-    ├── cmd_git_release           — pre-flight dirty-tree check then opens ReleaseWizardDialog
+    ├── cmd_git_release           — pre-flight dirty-tree check then opens ReleaseWizardDialog (a drafting workflow opens ReleaseRunDialog instead, with no dirty-tree check)
     ├── _git_refresh()           — background fetch of branch/remote/status/log; calls _git_update_ui
     ├── _git_update_ui()         — main-thread update of all Git tab widgets + button states
     ├── _git_show_diff()         — render diff into Text widget with colour tags (capped at 2000 lines)

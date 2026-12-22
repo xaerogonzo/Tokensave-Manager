@@ -1,25 +1,20 @@
 """release_flow -- pre-flight and tag plan for a project whose workflow builds and DRAFTS its release.
 
-What this is for: a project (OpenChem Studio) whose `.github/workflows/release.yml` builds on a
-clean runner when a `v<version>` tag is pushed, and creates a DRAFT release. The Release Wizard
-used to push that tag itself with no look at the state around it; cutting v0.11.0 by hand then
-took many round-trips (merge, delete the draft, delete the remote tag, re-tag the tip, push,
-wait). This module answers, read-only, "is it safe to tag this tip, and what are the exact
-commands?", and can run one planned step on an explicit click.
+For a project whose `.github/workflows/release.yml` builds and drafts a release from a `v<version>`
+tag. This module answers, read-only, "is it safe to tag this tip, and what are the exact
+commands?". It runs none of them; `release_run` is what carries a release through.
 
-Four rules, each a defect avoided rather than a preference:
+Rules, each a defect avoided rather than a preference:
 
   * **Unknown is never pass.** Every check is `ok | warn | fail | unknown | info`, and the
     verdict is READY only when nothing is `fail`, `warn` or `unknown`. A source that could not be
     read (no `gh`, offline, script missing) is `unknown`, not a tick.
   * **The project's own scripts are the authority** on version / changelog / fragment rules
     (`release-flow.json` names them). This module re-implements none of them.
-  * **A plan is a whitelist, not a filter.** Only four command shapes can ever be produced or
-    run (create or move a LOCAL tag, push one tag, delete one remote tag, delete one DRAFT
-    release). No branch push, no force, no publish, and `step_problems` rejects anything else
-    even if a caller builds the step by hand.
-  * **The commit is pinned.** Every step names the full SHA of `origin/<branch>` as it was when
-    the plan was made, and `run_step` refuses (stale) if the tip moved since.
+  * **A plan is a whitelist, not a filter.** Only four command shapes can ever be produced
+    (create or move a LOCAL tag, push one tag, delete one remote tag, delete one DRAFT
+    release), and `step_problems` rejects anything else.
+  * **The commit is pinned.** Every step names the full SHA of `origin/<branch>`.
 
 Nothing here publishes a release. Standard library plus `release_starters`/`gh_ci_status`; no UI.
 """
@@ -38,7 +33,7 @@ from typing import Callable
 from constants import CREATE_NO_WINDOW
 from helpers import release_starters
 from helpers.gh_ci_status import FAILED, RUNNING, SUCCESS, classify_run
-from helpers.release_profile import RELEASE_WORKFLOW, workflow_drafts
+from helpers.release_profile import RELEASE_WORKFLOW
 
 CONFIG_FILE = "release-flow.json"
 
@@ -63,15 +58,6 @@ class RunResult:
 
 
 Runner = Callable[[list, str], RunResult]
-
-
-def is_tag_only(path: str) -> bool:
-    """Does this project use the tag-only flow: a drafting workflow AND a `release-flow.json`?
-
-    The file is the project's opt-in. Without it the Wizard keeps its older workflow mode, which
-    writes the changelog and commits release-prep itself.
-    """
-    return workflow_drafts(path) and os.path.isfile(os.path.join(path, CONFIG_FILE))
 
 
 def default_run(argv: list, cwd: str, timeout: float = 90) -> RunResult:
@@ -302,7 +288,7 @@ def _default_branch(env: Env, path: str, cfg: FlowConfig) -> str:
     return "master"
 
 
-def _remote_tag(env: Env, path: str, tag: str) -> "tuple[str, str]":
+def remote_tag(env: Env, path: str, tag: str) -> "tuple[str, str]":
     """(commit sha or '', problem). An annotated tag answers twice; the peeled line is the commit."""
     res = env.call(path, ["git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"])
     if res.rc != 0:
@@ -395,7 +381,7 @@ def _tag_checks(env: Env, path: str, pre: Preflight) -> None:
     st, add = pre.state, pre.checks.append
     local = env.call(path, ["git", "rev-parse", "--verify", "-q", f"refs/tags/{st.tag}^{{commit}}"])
     st.local_tag_sha = local.out.strip() if local.rc == 0 else ""
-    st.remote_tag_sha, problem = _remote_tag(env, path, st.tag)
+    st.remote_tag_sha, problem = remote_tag(env, path, st.tag)
     if problem:
         add(Check("tag_state", "Tag state", UNKNOWN, f"could not ask origin about {st.tag}: {problem}"))
     else:
@@ -578,37 +564,3 @@ def make_plan(pre: Preflight, cfg: FlowConfig) -> Plan:
 
 
 # ── running one step ─────────────────────────────────────────────────────
-
-@dataclass(frozen=True)
-class StepResult:
-    ok: bool
-    text: str
-    #: Set when the step was REFUSED before running anything.
-    refused: str = ""
-
-
-def run_step(env: Env, path: str, plan: Plan, step: Step, typed: str = "") -> StepResult:
-    """Run one planned step. Refuses (and runs nothing) if the shape is not allowed, the tip moved
-    since the plan was made, the tag was not typed for a step that needs it, or the release being
-    deleted has since been published."""
-    if step not in plan.steps:
-        return StepResult(False, "", "that step is not part of the current plan")
-    problems = step_problems(step, plan.tag, plan.tip)
-    if problems:
-        return StepResult(False, "", problems[0])
-    if step.kind in CONFIRM_TYPED and typed.strip() != plan.tag:
-        return StepResult(False, "", f"type {plan.tag} to confirm")
-    fetch = env.call(path, ["git", "fetch", "origin"])
-    tip = env.call(path, ["git", "rev-parse", "--verify", "-q", f"refs/remotes/origin/{plan.branch}^{{commit}}"])
-    if fetch.rc != 0 or tip.rc != 0:
-        return StepResult(False, "", "could not re-read origin to confirm the tip; nothing was run")
-    if tip.out.strip() != plan.tip:
-        return StepResult(False, "", f"origin/{plan.branch} moved to {tip.out.strip()[:10]} since this plan "
-                                     f"({plan.tip[:10]}); refresh to plan again")
-    if step.kind == KIND_DELETE_RELEASE:
-        view = env.call(path, ["gh", "release", "view", plan.tag, "--json", "isDraft"])
-        data = _json(view)
-        if view.rc != 0 or not isinstance(data, dict) or data.get("isDraft") is not True:
-            return StepResult(False, "", f"{plan.tag} is not confirmed to be a draft any more; refusing to delete it")
-    res = env.call(path, list(step.argv))
-    return StepResult(res.rc == 0, _tail(res.text, 600) or ("done" if res.rc == 0 else f"exit {res.rc}"))

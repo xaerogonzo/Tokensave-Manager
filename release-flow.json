@@ -1,0 +1,13 @@
+{
+  "version_file": "src/constants.py",
+  "version_regex": "(?m)^APP_VERSION = \"(\\d+\\.\\d+\\.\\d+)\"",
+  "default_branch": "master",
+  "tag_check": ["python", "scripts/release_info.py", "check-tag", "{tag}"],
+  "notes_check": ["python", "scripts/release_info.py", "notes", "{tag}"],
+  "assets": [
+    "Tokensave-Manager-v{version}-windows.zip",
+    "Tokensave-Manager-v{version}-windows-setup.exe",
+    "SHA256SUMS.txt"
+  ],
+  "tag_message": "TokenSave Manager {version}"
+}
