@@ -51,35 +51,10 @@ from helpers.release import (
 from helpers.changelog_patch import insert_changelog_release
 from helpers import changelog_fragments as cf
 from helpers import readme_fragments as rf
-from helpers import release_flow as rfl
-from helpers import release_profile as rprof
 from helpers.git import _fetch_tags, _git_tag, _git_push_with_tags
 
 if TYPE_CHECKING:
     from state import ManagerConfig
-
-
-#: What the Artefact step says when the project's workflow, not this dialog, makes the release files.
-WORKFLOW_ARTEFACT_NOTE = ("Built by the release workflow on a clean machine; nothing is built or zipped here.")
-
-#: Under the Title field in that mode: the title is not the release's title.
-WORKFLOW_TITLE_NOTE = ("The release workflow titles the release itself. This text only becomes the note on "
-                       "the git tag.")
-
-
-#: The workflow a project may carry to build and DRAFT its releases from a pushed tag
-#: (templates/release/release.yml.tmpl; this repository's own copy is the reference).
-RELEASE_WORKFLOW = os.path.join(".github", "workflows", "release.yml")
-
-
-def _release_workflow_drafts(path: str) -> bool:
-    """Does `path` build and DRAFT its releases from a pushed tag?
-
-    A deliberately small text check: the file exists, reacts to `tags:` and creates its release
-    with `--draft`. A workflow that does not draft is not one the Wizard may hand the release to
-    (it might publish by itself, or create nothing), so the Wizard keeps doing the whole job.
-    """
-    return rprof.workflow_drafts(path)
 
 
 def unrelated_dirty_files(status_porcelain: str, readme_fragments_pending: bool) -> list[str]:
@@ -141,16 +116,7 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
       • working tree clean (CHANGELOG.md is fine to be dirty — we own it)
     """
 
-    #: True when the project's own workflow builds and drafts the release from the pushed tag.
-    #: Then the Wizard stops after the push: one tag, one release, one source for its files.
-    #: A class default so a bare instance (and every older caller) keeps the whole pipeline.
-    _release_workflow = False
 
-    #: True when that workflow is paired with a `release-flow.json`: the project's own PR carries the
-    #: version and changelog, so the Wizard only checks, plans and (on a click) runs the TAG
-    #: commands. Its body is `ReleaseCiPanel`; none of the notes/build/changelog steps exist then.
-    _tag_only = False
-    _profile = rprof.Profile()
 
     #: README fragments (readme.d/). A class default so a bare instance has none; set by
     #: `_discover_state`. Unlike the changelog's, README folding has no checkbox: a fragment
@@ -191,7 +157,7 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
         self._bump_var       = tk.StringVar(value=self._suggested_kind)
         self._override_var   = tk.StringVar(value="")
         self._title_var      = tk.StringVar(value="")
-        self._run_build_var  = tk.BooleanVar(value=bool(self._build_script) and not self._release_workflow)
+        self._run_build_var  = tk.BooleanVar(value=bool(self._build_script))
         self._sync_cl_var    = tk.BooleanVar(value=self._has_changelog)
         self._publishing     = False    # guard against double-clicks
 
@@ -218,8 +184,7 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
 
         try:
             self._build_ui()
-            if not self._tag_only:
-                self._regenerate_notes()
+            self._regenerate_notes()
         except Exception as ex:
             import traceback
             messagebox.showerror(
@@ -250,9 +215,6 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
         self._commits        = _commits_since(path, self._last_tag, self._cfg.git_exe)
         self._suggested_kind = _suggest_bump_kind(self._commits)
         self._build_script   = self._detect_build_script()
-        self._release_workflow = _release_workflow_drafts(path)
-        self._profile = rprof.detect(path)
-        self._tag_only = rfl.is_tag_only(path)
         self._changelog_path = os.path.join(path, "CHANGELOG.md")
         self._has_changelog  = (os.path.isfile(self._changelog_path)
                                 and self._changelog_has_unreleased())
@@ -318,11 +280,6 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
         """
         body = self._body
         self._build_header_section(body)
-        if self._tag_only:
-            from dialogs.release_ci_panel import ReleaseCiPanel
-            self._ci_panel = ReleaseCiPanel(body, self._path, self._cfg, self._profile)
-            self._ci_panel.pack(fill=tk.X)
-            return
         self._build_version_section(body)
         self._build_title_section(body)
         self._build_notes_section(body)
@@ -406,11 +363,7 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
         """Step 2 — title entry."""
         self._section_header(body, "2", "Title")
         ttk.Entry(body, textvariable=self._title_var, font=("Segoe UI", 10)
-                  ).pack(fill=tk.X, padx=(44, 20), pady=(0, 12 if not self._release_workflow else 2))
-        if self._release_workflow:
-            tk.Label(body, text=WORKFLOW_TITLE_NOTE, font=("Segoe UI", 8), bg=C["base"],
-                     fg=C["overlay0"], justify=tk.LEFT, wraplength=560
-                     ).pack(anchor=tk.W, padx=(44, 20), pady=(0, 12))
+                  ).pack(fill=tk.X, padx=(44, 20), pady=(0, 12))
 
     def _build_notes_section(self, body):
         """Step 3 — helper text + regenerate/copy buttons + notes textarea."""
@@ -456,15 +409,6 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
         self._section_header(body, "4", "Build step")
         build_frame = tk.Frame(body, bg=C["base"])
         build_frame.pack(fill=tk.X, padx=(44, 20), pady=(0, 12))
-        if self._release_workflow:
-            tk.Label(build_frame,
-                     text=f"This project's release workflow ({RELEASE_WORKFLOW}) builds the release and "
-                          "creates a DRAFT on GitHub when the tag is pushed.\nThe Wizard builds nothing and "
-                          "creates no release itself; it stops after the push.",
-                     font=("Segoe UI", 9), bg=C["base"], fg=C["subtext"],
-                     justify=tk.LEFT).pack(anchor=tk.W)
-            return
-
         if self._build_script:
             cmd_preview = (
                 f"powershell -ExecutionPolicy Bypass -File {self._build_script}"
@@ -598,11 +542,6 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
     def _refresh_title(self):
         # Default title: "v1.0.4 — <first non-summary heading or top item>".
         tag = self._next_tag()
-        if self._release_workflow:
-            # A commit subject cut at 60 characters is a poor title, and here it is not the release's
-            # title anyway (the workflow sets that); it only becomes the tag's note.
-            self._title_var.set(f"Release {tag}")
-            return
         first = ""
         sections = _classify_commits_for_changelog(self._commits)
         for sec in ("Breaking", "Added", "Fixed", "Changed", "Docs", "Other"):
@@ -648,12 +587,6 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
         the manager's own dist/ which was misleading. Sizes use `_fmt_size`
         so a 12 KB file shows as `12 KB`, not `0.0 MB`.
         """
-        if self._release_workflow:
-            # The refresh runs on every version change, so this has to live HERE: a one-time label
-            # set while building the section was overwritten with a listing of the local dist/
-            # (which in workflow mode is not what gets released) the first time the tag changed.
-            self._artefact_lbl.config(text=WORKFLOW_ARTEFACT_NOTE)
-            return
         dist_dir = os.path.join(self._path, "dist")
         tag = self._next_tag()
         zip_name  = f"{self._release_basename}-{tag}-windows.zip"
@@ -771,41 +704,18 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
                 + "\n  ".join(self._readme.errors[:8]), parent=self)
             return
 
-        if self._release_workflow and not (self._sync_cl_var.get() and self._has_changelog):
-            messagebox.showwarning(
-                "CHANGELOG sync is required",
-                "This project's release workflow takes the release notes from the CHANGELOG section for "
-                f"{tag}, and fails after the tag is pushed if it is not there.\n\n"
-                "Tick the CHANGELOG sync step (it needs CHANGELOG.md with an [Unreleased] section).",
-                parent=self)
-            return
-
         # Confirm
-        if self._release_workflow:
-            confirm = messagebox.askyesno(
-                "Push release tag",
-                f"Push {tag}?\n\n"
-                f"This will:\n"
-                f"  • check that {tag} matches the project's version\n"
-                f"  • {'Update CHANGELOG.md, commit, ' if self._sync_cl_var.get() else ''}"
-                f"{self._readme_consumption_note()}"
-                f"{self._fragment_consumption_note()}"
-                f"create local tag {tag} and push.\n\n"
-                "The release workflow then builds it and creates a DRAFT release on GitHub. Nothing is "
-                "published until you press Publish there. The Wizard builds nothing and creates no release.",
-                parent=self)
-        else:
-            confirm = messagebox.askyesno(
-                "Publish release",
-                f"Publish {tag} to GitHub?\n\n"
-                f"This will:\n"
-                f"  • Run the build  ({'yes' if self._run_build_var.get() else 'no'})\n"
-                f"  • Zip dist/ as the release artefact\n"
-                f"  • {'Update CHANGELOG.md, commit, ' if self._sync_cl_var.get() else ''}"
-                f"{self._readme_consumption_note()}"
-                f"{self._fragment_consumption_note()}"
-                f"create local tag {tag}, push, then call gh release create.",
-                parent=self)
+        confirm = messagebox.askyesno(
+            "Publish release",
+            f"Publish {tag} to GitHub?\n\n"
+            f"This will:\n"
+            f"  • Run the build  ({'yes' if self._run_build_var.get() else 'no'})\n"
+            f"  • Zip dist/ as the release artefact\n"
+            f"  • {'Update CHANGELOG.md, commit, ' if self._sync_cl_var.get() else ''}"
+            f"{self._readme_consumption_note()}"
+            f"{self._fragment_consumption_note()}"
+            f"create local tag {tag}, push, then call gh release create.",
+            parent=self)
         if not confirm:
             return
 
@@ -873,35 +783,6 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
             pass
 
     # ── Publish pipeline step methods ─────────────────────────────────────────
-
-    def _pub_check_tag(self, ctx: "_ReleaseCtx") -> bool:
-        """Workflow mode, before anything irreversible: the tag must name the project's version.
-
-        The release workflow refuses a tag that is not `v` + the version in the source, but it runs
-        AFTER the tag is on the remote. Asking the project's own `scripts/release_info.py` first
-        keeps that failure local. A check that could not run is a failure, not a pass: "could not
-        verify" must not read as "verified".
-        """
-        # The helper lives in `scripts/` in some projects and `tools/` in others (OpenChem Studio).
-        script = next((p for p in (os.path.join(self._path, folder, "release_info.py")
-                                   for folder in ("scripts", "tools")) if os.path.isfile(p)), "")
-        if not script:
-            self._app._log("  (no scripts/release_info.py or tools/release_info.py: not checking the tag "
-                           "against the version)", C["overlay0"])
-            return True
-        self._set_status(f"Checking {ctx.tag} against the project version…", fg=C["peach"])
-        out, rc = self._app._shell_capture(["python", script, "check-tag", ctx.tag], self._path)
-        if rc == 0:
-            return True
-        if "release_info:" in out:
-            self._fail(f"{ctx.tag} is not this project's version, so the release workflow would refuse it "
-                       f"after the tag was pushed.\n\n{out.strip()[-300:]}\n\n"
-                       "Nothing was changed. Bump the version in the source, commit it, and run the Wizard again.")
-        else:
-            self._fail("Could not check the tag against the project version, so nothing was changed.\n\n"
-                       f"{out.strip()[-300:]}\n\n"
-                       f"Run it yourself: python {os.path.relpath(script, self._path)} check-tag {ctx.tag}")
-        return False
 
     def _pub_build(self, ctx: "_ReleaseCtx") -> bool:
         """Step 1: run the optional build script. Returns False on failure."""
@@ -1122,9 +1003,6 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
         # build (a built Manager compiles README.md into its Help) and a project without readme.d
         # keeps exactly the pipeline it always had.
         fold = [self._pub_fold_readme] if self._readme.pending else []
-        if self._release_workflow:
-            return fold + [self._pub_check_tag, self._pub_patch_changelog, self._pub_stage_commit,
-                           self._pub_tag, self._pub_push]
         return fold + [self._pub_build, self._pub_zip, self._pub_write_notes, self._pub_patch_changelog,
                        self._pub_stage_commit, self._pub_tag, self._pub_push, self._pub_gh_release]
 
@@ -1143,13 +1021,8 @@ class ReleaseWizardDialog(UiPumpMixin, tk.Toplevel):
                 pass
 
         # Step 10: done — refresh git tab and close wizard
-        if self._release_workflow:
-            self._app._log(f"  ✓ {ctx.tag} pushed — the release workflow is building a DRAFT; "
-                           "review it on GitHub and press Publish.", C["green"])
-            self._set_status(f"✔ {ctx.tag} pushed. The workflow is drafting the release.", fg=C["green"])
-        else:
-            self._app._log(f"  ✓ Release {ctx.tag} published — check GitHub!", C["green"])
-            self._set_status(f"✔ Release {ctx.tag} published.", fg=C["green"])
+        self._app._log(f"  ✓ Release {ctx.tag} published — check GitHub!", C["green"])
+        self._set_status(f"✔ Release {ctx.tag} published.", fg=C["green"])
         def _close():
             self._publishing = False
             self._app._git._git_end_op()

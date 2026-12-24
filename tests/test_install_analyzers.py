@@ -11,6 +11,7 @@ The load-bearing ones:
   manager the table does not have would fail only when someone clicked.
 """
 
+import ntpath
 import os
 import subprocess
 
@@ -373,6 +374,8 @@ class TestManagedHere:
         exe = npm / "pyright.cmd"
         exe.write_text("", encoding="utf-8")
         monkeypatch.setenv("APPDATA", str(tmp_path))
+        # The row says %APPDATA%, which only Windows' expandvars reads; CI is Linux.
+        monkeypatch.setattr(installers.os.path, "expandvars", ntpath.expandvars)
         assert managed_here(BY_KEY["pyright"], str(exe)) is True
 
     def test_update_refuses_a_foreign_binary_without_spawning(

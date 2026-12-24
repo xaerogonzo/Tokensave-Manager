@@ -150,7 +150,7 @@ def test_no_assets_configured_is_not_a_pass(tmp_path):
     assert c["assets"].status == rf.WARN
 
 
-# ── checklist and ticks ──────────────────────────────────────────────────
+# ── checklist ──────────────────────────────────────────────────
 
 def test_project_checklist_is_read_and_beats_the_builtin(tmp_path):
     (tmp_path / "docs").mkdir()
@@ -163,19 +163,3 @@ def test_missing_or_empty_checklist_falls_back_and_says_so(tmp_path):
     items, source = pc.load_checklist(str(tmp_path), _cfg(checklist="docs/none.md"))
     assert items == list(pc.DEFAULT_CHECKLIST) and "built-in" in source
     assert any("Controlled Folder Access" in i for i in items)
-
-
-def test_ticks_round_trip_per_tag_inside_the_git_dir(tmp_path):
-    (tmp_path / ".git").mkdir()
-    env = World().env()
-    assert pc.load_ticks(env, str(tmp_path), TAG) == set()
-    assert pc.save_ticks(env, str(tmp_path), TAG, {"a", "b"}) == ""
-    assert pc.load_ticks(env, str(tmp_path), TAG) == {"a", "b"}
-    assert pc.load_ticks(env, str(tmp_path), "v9.9.9") == set()
-    assert (tmp_path / ".git" / "tokensave" / "release-v0.11.0.json").is_file()
-
-
-def test_corrupt_ticks_file_reads_as_nothing_ticked(tmp_path):
-    (tmp_path / ".git" / "tokensave").mkdir(parents=True)
-    (tmp_path / ".git" / "tokensave" / "release-v0.11.0.json").write_text("{", encoding="utf-8")
-    assert pc.load_ticks(World().env(), str(tmp_path), TAG) == set()

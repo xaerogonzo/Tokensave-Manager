@@ -570,9 +570,12 @@ class _Driver:
             # READ-ONLY: opening the Wizard changes nothing; only Publish does,
             # and no drive step presses it. Discovery runs in a worker, so a
             # `report` needs an `after_ms` long enough for the notes to land.
+            from dialogs.release_run_dialog import ReleaseRunDialog
             from dialogs.release_wizard import ReleaseWizardDialog
-            self._dialog = ReleaseWizardDialog(
-                self._app, self._project(step), self._app._cfg)
+            from helpers.release_profile import workflow_drafts
+            project = self._project(step)
+            window = ReleaseRunDialog if workflow_drafts(project) else ReleaseWizardDialog
+            self._dialog = window(self._app, project, self._app._cfg)
         elif name in ("prdraft", "pr", "pr_draft"):
             ctrl = getattr(getattr(self._app, "_git", None), "_pr_draft", None)
             if ctrl is None:

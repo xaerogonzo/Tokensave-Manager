@@ -193,7 +193,6 @@ def test_an_invalid_readme_fragment_blocks_publish_before_anything_changes(tmp_p
     d._next_tag = lambda: "v1.1.0"
     d._title_var = _Var("t")
     d._notes_txt = mocker.MagicMock(get=lambda *a: "notes")
-    d._release_workflow = False
     d._on_publish()
     warn.showwarning.assert_called_once()
     assert "readme.d" in warn.showwarning.call_args.args[1]
@@ -220,10 +219,6 @@ def test_the_fold_runs_before_the_build_and_the_tag_stays_before_the_push(tmp_pa
     names = [s.__name__ for s in _dialog(repo, mocker)._release_steps()]
     assert names.index("_pub_fold_readme") < names.index("_pub_build")  # a build compiles README.md into Help
     assert names.index("_pub_stage_commit") < names.index("_pub_tag") < names.index("_pub_push")
-    flow = _dialog(repo, mocker)
-    flow._release_workflow = True
-    names = [s.__name__ for s in flow._release_steps()]
-    assert names[0] == "_pub_fold_readme" and names.index("_pub_tag") < names.index("_pub_push")
 
 
 def test_the_confirmation_says_how_many_readme_fragments_are_folded(tmp_path, mocker):

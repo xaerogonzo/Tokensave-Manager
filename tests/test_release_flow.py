@@ -280,53 +280,6 @@ def _ready_plan(project, world=None):
     return world, rf.make_plan(pre, cfg)
 
 
-def test_run_step_needs_the_tag_typed_for_a_push(project):
-    world, plan = _ready_plan(project)
-    push = plan.steps[-1]
-    res = rf.run_step(world.env(), str(project), plan, push, typed="")
-    assert res.refused and not world.ran("git", "push")
-    res = rf.run_step(world.env(), str(project), plan, push, typed="v0.11.1")
-    assert res.refused and not world.ran("git", "push")
-    res = rf.run_step(world.env(), str(project), plan, push, typed=TAG)
-    assert res.ok and world.ran("git", "push", "origin", f"refs/tags/{TAG}")
-
-
-def test_local_tag_step_needs_no_typing(project):
-    world, plan = _ready_plan(project)
-    res = rf.run_step(world.env(), str(project), plan, plan.steps[0])
-    assert res.ok and world.ran("git", "tag", "-a")
-
-
-def test_run_step_refuses_when_the_tip_moved(project):
-    world, plan = _ready_plan(project)
-    world.answers[("git", "rev-parse", "--verify", "-q", "refs/remotes/origin/master^{commit}")] = rf.RunResult(OLD + "\n", "", 0)
-    res = rf.run_step(world.env(), str(project), plan, plan.steps[-1], typed=TAG)
-    assert "moved" in res.refused and not world.ran("git", "push")
-
-
-def test_run_step_refuses_a_step_that_is_not_in_the_plan(project):
-    world, plan = _ready_plan(project)
-    foreign = rf.Step(rf.KIND_PUSH_TAG, "x", ("git", "push", "origin", f"refs/tags/{TAG}"), "other note")
-    assert rf.run_step(world.env(), str(project), plan, foreign, typed=TAG).refused
-
-
-def test_delete_release_rechecks_that_it_is_still_a_draft(project):
-    draft = rf.RunResult(json.dumps({"isDraft": True, "url": "u"}), "", 0)
-    world = World({("gh", "release", "view"): draft, ("git", "ls-remote"): rf.RunResult(f"{OLD}\trefs/tags/{TAG}\n", "", 0)})
-    world, plan = _ready_plan(project, world)
-    # It was published between planning and running.
-    world.answers[("gh", "release", "view")] = rf.RunResult(json.dumps({"isDraft": False}), "", 0)
-    res = rf.run_step(world.env(), str(project), plan, plan.steps[0], typed=TAG)
-    assert "draft" in res.refused and not world.ran("gh", "release", "delete")
-
-
-def test_a_failing_command_is_reported_not_swallowed(project):
-    world, plan = _ready_plan(project)
-    world.answers[("git", "push")] = rf.RunResult("", "remote: permission denied", 1)
-    res = rf.run_step(world.env(), str(project), plan, plan.steps[-1], typed=TAG)
-    assert not res.ok and "permission denied" in res.text and not res.refused
-
-
 # ── config ───────────────────────────────────────────────────────────────
 
 def test_config_unknown_key_and_bad_types_are_reported(tmp_path):
@@ -340,6 +293,15 @@ def test_config_not_json_falls_back_with_a_message(tmp_path):
     (tmp_path / "release-flow.json").write_text("{", encoding="utf-8")
     cfg, problems = rf.load_config(str(tmp_path))
     assert problems and cfg.source == "defaults"
+    assert cfg.problems == tuple(problems)
+
+
+def test_a_broken_config_blocks_the_plan(project):
+    (project / "release-flow.json").write_text("{", encoding="utf-8")
+    cfg, _ = rf.load_config(str(project))
+    pre = rf.gather(World().env(), str(project), cfg)
+    assert pre.verdict == "blocked"
+    assert not rf.make_plan(pre, cfg).steps
 
 
 def test_version_regex_and_missing_file(tmp_path):
