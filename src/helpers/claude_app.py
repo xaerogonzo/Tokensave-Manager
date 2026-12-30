@@ -55,18 +55,61 @@ def new_session_url(folder: str, message: str) -> str:
     return f"{NEW_SESSION}?folder={quote(folder, safe='')}&q={quote(message, safe='')}"
 
 
+#: Where Windows records what each installed Store-style (MSIX) package handles.
+_PACKAGES = (r"Software\Classes\Local Settings\Software\Microsoft\Windows"
+             r"\CurrentVersion\AppModel\Repository\Packages")
+
+
 def registered() -> bool:
-    """True when this user has a handler registered for `claude://` (the desktop app's installer
-    writes it). That the app is installed is not the same as the link working, but a link with
-    no handler certainly does not."""
+    """True when this user has a handler for `claude://`. That the app is installed is not the
+    same as the link working, but a link with no handler certainly does not.
+
+    Two places, because there are two kinds of install. The classic installer writes a
+    `shell\\open\\command` key. The packaged app writes none (measured: the `claude` class holds
+    only `URL Protocol`, which would survive an uninstall and so proves nothing); Windows records
+    its handler under the package instead."""
     if sys.platform != "win32":
         return False
+    import winreg
     try:
-        import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\claude\shell\open\command"):
             return True
     except OSError:
+        return _package_handles_claude(winreg)
+
+
+def _subkeys(winreg, key) -> list:
+    names = []
+    while True:
+        try:
+            names.append(winreg.EnumKey(key, len(names)))
+        except OSError:
+            return names
+
+
+def _package_handles_claude(winreg) -> bool:
+    """True when an installed `Claude_*` package declares the `claude` link."""
+    hkcu = winreg.HKEY_CURRENT_USER
+    try:
+        with winreg.OpenKey(hkcu, _PACKAGES) as key:
+            packages = [n for n in _subkeys(winreg, key) if n.startswith("Claude_")]
+    except OSError:
         return False
+    for package in packages:
+        base = f"{_PACKAGES}\\{package}"
+        try:
+            with winreg.OpenKey(hkcu, base) as key:
+                apps = _subkeys(winreg, key)
+        except OSError:
+            continue
+        for app in apps:
+            try:
+                with winreg.OpenKey(hkcu, f"{base}\\{app}\\Capabilities\\URLAssociations") as key:
+                    winreg.QueryValueEx(key, "claude")
+                    return True
+            except OSError:
+                continue
+    return False
 
 
 def open_url(url: str) -> "tuple[bool, str]":
