@@ -26,7 +26,9 @@ this module:
 Desktop chats are a second source
 ---------------------------------
 The Cursor DESKTOP app keeps no `meta.json`: its chats exist only as transcripts
-under ``~/.cursor/projects/<workspace>/agent-transcripts/`` (`cursor_transcript`).
+under ``<workspace>/agent-transcripts/`` (`cursor_transcript`); since late 2026 in
+the agent host daemon's folder under ``~/.grok``, whose `meta.json` also records
+each chat's title and folder (`cursor_daemon`).
 Measured on one machine: 74 transcripts, and the meta-only scan listed 49, missing
 every recent desktop chat. Those rows are merged in by chat id. A transcript does
 not record the folder it ran in, and Cursor's workspace folder name is lossy, so a
@@ -49,6 +51,7 @@ import os
 import re
 import time
 
+from helpers import cursor_daemon
 from helpers import cursor_transcript as ct
 from helpers.mcp_paths import _same_project
 from helpers.runtime import log
@@ -347,6 +350,19 @@ def _title_of(transcript) -> str:
     return _TITLE_CACHE[key] or "(untitled)"
 
 
+def _recorded_folder(cwd: str, res: dict, folders: dict) -> "tuple[dict, str]":
+    """`(resolution, display)` for a chat whose folder Cursor RECORDED. The
+    folder is exact; only the project it belongs to may still come from the
+    workspace name (a scratch checkout)."""
+    known = folders.get(os.path.normcase(cwd))
+    project = known[1] if known else res["project_path"]
+    out = {"state": RES_MATCHED, "cwd": cwd, "project_path": project, "candidates": ()}
+    if project:
+        return out, _display_for_resolution(out, "")
+    from helpers.claude_tasks import worktree_label
+    return out, worktree_label(cwd)
+
+
 def scan_cursor_transcripts(known_paths: list, limit: int = DEFAULT_LIMIT) -> list:
     """Cursor desktop chats from their transcripts, newest first.
 
@@ -364,10 +380,15 @@ def scan_cursor_transcripts(known_paths: list, limit: int = DEFAULT_LIMIT) -> li
     rows = []
     for transcript in listed:
         res = resolve_workspace(transcript.project_dir, folders, known_paths)
+        display = _display_for_resolution(res, transcript.project_dir)
+        meta = cursor_daemon.session_meta(transcript.session_id)
+        if meta and meta["cwd"]:
+            res, display = _recorded_folder(meta["cwd"], res, folders)
+        title = ct.title_from_query(meta["title"]) if meta and meta["title"] else ""
         rows.append({
             "session_id": transcript.session_id,
-            "title": _title_of(transcript),
-            "project_display": _display_for_resolution(res, transcript.project_dir),
+            "title": title or _title_of(transcript),
+            "project_display": display,
             "cwd": res["cwd"],
             "last_activity": transcript.mtime,
             "is_recent": (now - transcript.mtime) < _RECENT_SECONDS,

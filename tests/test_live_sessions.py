@@ -13,6 +13,7 @@ import os
 
 import pytest
 
+from helpers import cursor_daemon
 from helpers import live_sessions as ls
 from helpers.tokensave_daemon import (
     AUTHORITATIVE, EnumerationFailed, HEURISTIC, TokensaveServer, UNATTRIBUTED,
@@ -454,7 +455,8 @@ def test_a_failed_scan_leaves_the_history_marks_but_a_real_zero_clears_them(ctrl
 @pytest.mark.tk
 def test_a_stale_live_scan_result_is_discarded(ctrl):
     ctrl._live_req_id = 5
-    ctrl._apply_live_if_current(4, ls.LiveSnapshot(failed="old"))
+    ctrl._apply_live_if_current(4, ls.LiveSnapshot(failed="old"),
+                                 cursor_daemon.Recent(""))
     assert "old" not in ctrl._live_summary.cget("text")
 
 

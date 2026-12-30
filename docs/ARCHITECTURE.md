@@ -91,7 +91,7 @@ Token Save Manager Source/
 │   │                              Runs beside a real Manager through scripts/drive/run_isolated.py
 │   │                              (scratch config, no lock, no request poller, no tray).
 │   │
-│   ├── helpers/                  172 modules of pure / IO helpers — no UI deps.
+│   ├── helpers/                  173 modules of pure / IO helpers — no UI deps.
 │   │   ├── config.py              _load_config, _save_config, _migrate_config
 │   │   ├── detection.py           _detect_git/_gh/_npm/_codegraph/_claude_cli,
 │   │   │                          _root_path/_label, _version_lt
@@ -298,8 +298,11 @@ Token Save Manager Source/
 │   │   ├── mcp_cursor.py          .cursor/mcp.json (project + global). Five binding
 │   │   │                          states; malformed never collapses into absent. No
 │   │   │                          trust gate — Cursor has no equivalent
+│   │   ├── cursor_daemon.py       Cursor's agent host store (~/.grok): each chat's title and
+│   │   │                          folder, and which were written recently (no per-chat
+│   │   │                          process exists, so never "running")
 │   │   ├── cursor_transcript.py   Bounded reads of Cursor agent transcripts
-│   │   │                          (~/.cursor/projects/*/agent-transcripts): lists them
+│   │   │                          (under ~/.grok and ~/.cursor): lists them
 │   │   │                          without opening, reads a capped head for the first
 │   │   │                          prompt. The low-level layer shared by discovery and
 │   │   │                          (next) the handoff digest; imports no UI or session code.

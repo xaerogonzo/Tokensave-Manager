@@ -28,6 +28,8 @@ from typing import TYPE_CHECKING, Callable
 
 from constants import C, CREATE_NO_WINDOW
 from theme import UiPumpMixin, _Tooltip
+from helpers import cursor_daemon
+from helpers import cursor_transcript
 from helpers import live_sessions as live
 from helpers.claude_tasks import scan_sessions, scan_worktrees
 from helpers.cursor_tasks import scan_cursor_sessions
@@ -289,7 +291,7 @@ class TasksController(UiPumpMixin):
             self._agent_view, self._cfg, get_project_path=self._get_project_path)
 
         # Active sessions view: the default, so it is the one packed now.
-        self._live_view = ttk.LabelFrame(tab, text="Running Claude Code sessions")
+        self._live_view = ttk.LabelFrame(tab, text="Running sessions")
         self._build_live_panel(self._live_view)
         self._live_req_id: int = 0
         self._live_ids: frozenset = frozenset()
@@ -454,6 +456,16 @@ class TasksController(UiPumpMixin):
             strays_tree.column(col, width=width, minwidth=50, stretch=stretch)
         strays_tree.tag_configure("unsure", foreground=C["yellow"])
 
+        cursor_label = tk.Label(bottom, anchor="w", justify=tk.LEFT, bg=C["base"],
+                                fg=C["text"], wraplength=1200)
+        cursor_tree = ttk.Treeview(
+            bottom, columns=("folder", "title", "written"), show="headings", height=4)
+        for col, text, width, stretch in (
+                ("folder", "Folder", 340, True), ("title", "Title", 300, True),
+                ("written", "Last written", 110, False)):
+            cursor_tree.heading(col, text=text)
+            cursor_tree.column(col, width=width, minwidth=50, stretch=stretch)
+
         cols = ("project", "title", "started", "model", "tokensave", "pid")
         tree = ttk.Treeview(parent, columns=cols, show="tree headings")
         tree.heading("#0", text="Project")
@@ -480,6 +492,7 @@ class TasksController(UiPumpMixin):
         ui = SimpleNamespace(
             tree=tree, strays_tree=strays_tree, strays_bar=bar,
             strays_label=strays_label, strays_btn=strays_btn,
+            cursor_label=cursor_label, cursor_tree=cursor_tree,
             open_groups={}, show_strays=False, n_strays=0)
         strays_btn.configure(command=lambda: _toggle_strays(ui))
         self._live_ui = ui
@@ -551,13 +564,16 @@ class TasksController(UiPumpMixin):
         def _scan() -> None:
             projects = [p["path"] for p in find_projects(roots)]
             snap = live.collect(ts_exe, projects)
-            self._post(self._apply_live_if_current, my_id, snap)
+            recent = cursor_daemon.recent_chats(
+                [t.session_id for t in cursor_transcript.list_transcripts()])
+            self._post(self._apply_live_if_current, my_id, snap, recent)
 
         threading.Thread(target=_scan, daemon=True).start()
 
-    def _apply_live_if_current(self, req: int, snap) -> None:
+    def _apply_live_if_current(self, req: int, snap, recent) -> None:
         if self._live_req_id == req and self._tab.winfo_exists():
             self._apply_live(snap)
+            _fill_cursor(self._live_ui, recent, time.time())
 
     def _apply_live(self, snap) -> None:
         self._live_summary.configure(text=snap.summary)
@@ -1164,6 +1180,24 @@ class TasksController(UiPumpMixin):
 
 def _is_open(tree, iid: str) -> bool:
     return bool(tree.tk.getboolean(tree.item(iid, "open")))
+
+
+def _fill_cursor(ui, recent, now: float) -> None:
+    """The Cursor lines under the Claude table; nothing at all where Cursor's
+    agent host has never run."""
+    ui.cursor_tree.delete(*ui.cursor_tree.get_children())
+    ui.cursor_label.pack_forget()
+    ui.cursor_tree.pack_forget()
+    if not recent.note:
+        return
+    ui.cursor_label.configure(text=recent.note)
+    ui.cursor_label.pack(fill=tk.X, padx=8, pady=(6, 0))
+    for chat in recent.chats:
+        ui.cursor_tree.insert("", tk.END, values=(
+            chat.cwd or "(folder unknown)", chat.title or "(untitled)",
+            live.age_text(chat.last_written, now) + " ago"))
+    if recent.chats:
+        ui.cursor_tree.pack(fill=tk.X, padx=8)
 
 
 def _fill_live(ui, snap, now: float) -> None:

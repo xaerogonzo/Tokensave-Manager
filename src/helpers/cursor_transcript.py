@@ -3,7 +3,8 @@
 Cursor's DESKTOP chats are not in `~/.cursor/chats` (that is the terminal agent's
 store, read by `cursor_tasks`). They exist only as transcripts::
 
-    ~/.cursor/projects/<project-dir>/agent-transcripts/<chat-id>/<chat-id>.jsonl
+    ~/.grok/agent-host-daemon/projects/<project-dir>/agent-transcripts/<chat-id>/<chat-id>.jsonl
+    ~/.cursor/projects/<project-dir>/...  (older builds)
 
 one JSON object per line, `{"role": "user" | "assistant", "message": {"content":
 [...]}}`, plus `{"type": "turn_ended"}` markers (captured on this machine, not
@@ -27,6 +28,8 @@ import json
 import os
 import re
 from typing import NamedTuple
+
+from helpers import cursor_daemon
 
 #: How much of a transcript's head is read to find its first prompt. A first
 #: prompt can be huge (people paste whole plans); a 70-character title never
@@ -54,9 +57,12 @@ class Transcript(NamedTuple):
     size: int
 
 
-def projects_dir() -> str:
-    """``~/.cursor/projects``, resolved at call time (tests redirect the home)."""
-    return os.path.join(os.path.expanduser("~"), ".cursor", "projects")
+def projects_dirs() -> "tuple[str, str]":
+    """Where transcripts live, resolved at call time (tests redirect the home):
+    the agent host daemon's folder (`cursor_daemon`), and ``~/.cursor/projects``,
+    where older builds and the terminal agent write."""
+    return (os.path.join(cursor_daemon.daemon_dir(), "projects"),
+            os.path.join(os.path.expanduser("~"), ".cursor", "projects"))
 
 
 def encode_name(path: str) -> str:
@@ -79,9 +85,10 @@ def list_transcripts() -> "list[Transcript]":
     duplicate id across workspaces keeps the most recently written one, the same
     choice `session_context.find_cursor_transcript` makes.
     """
-    pattern = os.path.join(projects_dir(), "*", "agent-transcripts", "*", "*.jsonl")
+    paths = [path for root in projects_dirs() for path in glob.glob(
+        os.path.join(glob.escape(root), "*", "agent-transcripts", "*", "*.jsonl"))]
     best: "dict[str, Transcript]" = {}
-    for path in glob.glob(pattern):
+    for path in paths:
         folder = os.path.basename(os.path.dirname(path))
         stem = os.path.splitext(os.path.basename(path))[0]
         if stem != folder or not _SESSION_ID.fullmatch(stem):
