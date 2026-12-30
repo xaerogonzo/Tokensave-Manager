@@ -80,6 +80,51 @@ def test_registered_reads_the_protocol_handler_and_is_false_without_one(monkeypa
     assert claude_app.registered() is False
 
 
+def _registry(monkeypatch, tree):
+    """A fake HKCU: `tree` maps a key path to its subkey names and value names."""
+    class Key:
+        def __init__(self, path):
+            self.path = path
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def open_key(root, path):
+        if path not in tree:
+            raise FileNotFoundError(path)
+        return Key(path)
+
+    def enum_key(key, index):
+        names = tree[key.path]
+        if index >= len(names):
+            raise OSError("no more")
+        return names[index]
+
+    def query(key, name):
+        if name not in tree[key.path]:
+            raise FileNotFoundError(name)
+        return ("AppXabc", 1)
+
+    monkeypatch.setattr(claude_app.sys, "platform", "win32")
+    monkeypatch.setitem(__import__("sys").modules, "winreg", types.SimpleNamespace(
+        HKEY_CURRENT_USER=1, OpenKey=open_key, EnumKey=enum_key, QueryValueEx=query))
+
+
+@pytest.mark.parametrize("package, values, expected", [
+    ("Claude_20.1_x64__abc", ["claude"], True),
+    ("Claude_20.1_x64__abc", [], False),
+    ("Other_1.0_x64__abc", ["claude"], False),
+])
+def test_the_packaged_app_is_found_by_what_its_package_declares(monkeypatch, package, values, expected):
+    base = f"{claude_app._PACKAGES}\\{package}"
+    _registry(monkeypatch, {claude_app._PACKAGES: [package], base: ["Claude"],
+                            base + "\\Claude\\Capabilities\\URLAssociations": values})
+    assert claude_app.registered() is expected
+
+
 def test_open_url_reports_what_it_knows_the_os_accepted_it_or_could_not(monkeypatch):
     monkeypatch.setattr(claude_app.sys, "platform", "win32")
     opened = []
