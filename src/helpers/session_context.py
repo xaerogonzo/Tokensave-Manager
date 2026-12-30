@@ -447,9 +447,10 @@ def find_cursor_transcript(session_id: str) -> str:
     """
     if not isinstance(session_id, str) or not _SESSION_ID.fullmatch(session_id):
         return ""
-    pattern = os.path.join(os.path.expanduser("~"), ".cursor", "projects", "*",
-                           "agent-transcripts", session_id, session_id + ".jsonl")
-    matches = sorted(glob.glob(pattern), key=os.path.getmtime, reverse=True)
+    from helpers.cursor_transcript import projects_dirs
+    found = [path for root in projects_dirs() for path in glob.glob(os.path.join(
+        glob.escape(root), "*", "agent-transcripts", session_id, session_id + ".jsonl"))]
+    matches = sorted(found, key=os.path.getmtime, reverse=True)
     return matches[0] if matches else ""
 
 
