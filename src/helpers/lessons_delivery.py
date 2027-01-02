@@ -56,6 +56,7 @@ _GOTCHA_NAMES = (
     "qt-widgets",
     "release-hardening",
     "renaming-a-project-folder",
+    "sandboxed-gui-test-no-real-mouse",
     "shared-python-packages",
     "stacked-pr-merge-is-not-master",
     "tests-that-pass-without-testing",

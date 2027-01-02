@@ -1,0 +1,186 @@
+[
+ {
+  "mode": "post",
+  "caps": "click,double,right,middle,hover,wheel,hwheel,drag,modifiers",
+  "screen": "1520x823",
+  "rows": [
+   {
+    "action": "move",
+    "refused": "",
+    "received": "enterx2 movex2 leavex2"
+   },
+   {
+    "action": "hover 1.5 s",
+    "refused": "",
+    "received": "enterx34 movex34 leavex34"
+   },
+   {
+    "action": "left click",
+    "refused": "",
+    "received": "enter move leave down.Left up.Left"
+   },
+   {
+    "action": "double click",
+    "refused": "",
+    "received": "enter move leave down.Leftx2 up.Leftx2 doubleclick.Left"
+   },
+   {
+    "action": "middle click",
+    "refused": "",
+    "received": "enter move leave down.Middle up.Middle"
+   },
+   {
+    "action": "ctrl+click",
+    "refused": "",
+    "received": "enter.Control move.Control leave.Control down.Left.Control up.Left.Control"
+   },
+   {
+    "action": "shift+click",
+    "refused": "",
+    "received": "enter.Shift move.Shift leave.Shift down.Left.Shift up.Left.Shift"
+   },
+   {
+    "action": "wheel up",
+    "refused": "",
+    "received": "enter move leave wheel.120"
+   },
+   {
+    "action": "wheel down x3",
+    "refused": "",
+    "received": "enterx3 movex3 leavex3 wheel.-120x3"
+   },
+   {
+    "action": "ctrl+wheel",
+    "refused": "",
+    "received": "enter.Control move.Control leave.Control wheel.120.Control"
+   },
+   {
+    "action": "h-wheel",
+    "refused": "",
+    "received": "enter move leave hwheel.120"
+   },
+   {
+    "action": "drag in panel",
+    "refused": "",
+    "received": "enterx26 movex26 leavex26 down.Left up.Left"
+   },
+   {
+    "action": "right drag",
+    "refused": "",
+    "received": "enterx26 movex26 leavex26 down.Right context-menu up.Right"
+   },
+   {
+    "action": "drag and drop (OLE)",
+    "refused": "",
+    "received": "drag-start"
+   },
+   {
+    "action": "right click (menu opens)",
+    "refused": "",
+    "received": "enter move leave down.Right context-menu up.Right"
+   },
+   {
+    "action": "click the menu item",
+    "refused": "",
+    "received": "menu-item-click"
+   },
+   {
+    "action": "button click",
+    "refused": "",
+    "received": "button-click"
+   }
+  ]
+ },
+ {
+  "mode": "touch",
+  "caps": "click,double,long-press-right,drag,dnd,modifiers",
+  "screen": "1520x823",
+  "rows": [
+   {
+    "action": "move",
+    "refused": "a pointer move is not possible in input mode 'touch'",
+    "received": ""
+   },
+   {
+    "action": "hover 1.5 s",
+    "refused": "'hover' is not possible in input mode 'touch' (it can: click, double, long-press-right, drag, dnd, modifiers)",
+    "received": ""
+   },
+   {
+    "action": "left click",
+    "refused": "",
+    "received": "enter movex2 down.Left up.Left hover"
+   },
+   {
+    "action": "double click",
+    "refused": "",
+    "received": "down.Leftx2 up.Leftx2 movex2 doubleclick.Left"
+   },
+   {
+    "action": "middle click",
+    "refused": "a middle click is not possible in input mode 'touch'",
+    "received": ""
+   },
+   {
+    "action": "ctrl+click",
+    "refused": "",
+    "received": "key.Control down.Left.Control up.Left.Control move.Control"
+   },
+   {
+    "action": "shift+click",
+    "refused": "",
+    "received": "key.Shift down.Left.Shift up.Left.Shift move.Shift"
+   },
+   {
+    "action": "wheel up",
+    "refused": "'wheel' is not possible in input mode 'touch' (it can: click, double, long-press-right, drag, dnd, modifiers)",
+    "received": ""
+   },
+   {
+    "action": "wheel down x3",
+    "refused": "'wheel' is not possible in input mode 'touch' (it can: click, double, long-press-right, drag, dnd, modifiers)",
+    "received": ""
+   },
+   {
+    "action": "ctrl+wheel",
+    "refused": "'wheel' is not possible in input mode 'touch' (it can: click, double, long-press-right, drag, dnd, modifiers)",
+    "received": ""
+   },
+   {
+    "action": "h-wheel",
+    "refused": "'hwheel' is not possible in input mode 'touch' (it can: click, double, long-press-right, drag, dnd, modifiers)",
+    "received": ""
+   },
+   {
+    "action": "drag in panel",
+    "refused": "",
+    "received": "movex26 down.Left up.Left"
+   },
+   {
+    "action": "right drag",
+    "refused": "only a left drag is possible in input mode 'touch'",
+    "received": ""
+   },
+   {
+    "action": "drag and drop (OLE)",
+    "refused": "",
+    "received": "leave drag-start drag-enter dropped"
+   },
+   {
+    "action": "right click (menu opens)",
+    "refused": "",
+    "received": "enter move down.Right context-menu up.Right leave"
+   },
+   {
+    "action": "click the menu item",
+    "refused": "",
+    "received": "menu-item-click enter move hover"
+   },
+   {
+    "action": "button click",
+    "refused": "",
+    "received": "leave button-click"
+   }
+  ]
+ }
+]

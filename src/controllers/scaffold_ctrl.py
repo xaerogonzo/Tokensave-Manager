@@ -29,6 +29,7 @@ import tkinter as tk
 from constants import C, CREATE_NO_WINDOW, _ANSI
 from helpers import app_template
 from helpers import drive_template
+from helpers import sandbox_template
 from helpers import ignore_alignment as ia
 from helpers import lessons_delivery as ld
 from helpers.baseline_copy import read_template
@@ -168,6 +169,18 @@ class ScaffoldRetrofitController:
                          else C["overlay0"])
         return [line for line in lines if line.startswith("Created ")]
 
+    def _scaffold_sandbox_template(self, path: str, toolkit: str = "tk",
+                                   examples: bool = False) -> list[str]:
+        """Copy the Windows Sandbox GUI driver kit into a NEW project. Never
+        overwrites; see `helpers/sandbox_template`."""
+        lines = sandbox_template.scaffold_sandbox_template(
+            self._cfg.template_dir, path, toolkit, examples)
+        for line in lines:
+            self._on_log("  %s" % line,
+                         C["green"] if line.startswith("Created ")
+                         else C["overlay0"])
+        return [line for line in lines if line.startswith("Created ")]
+
     def _scaffold_app_template(self, path: str) -> list[str]:
         """Copy the app foundations into a NEW project; never overwrites."""
         lines = app_template.scaffold_app_template(self._cfg.template_dir, path)
@@ -182,7 +195,9 @@ class ScaffoldRetrofitController:
                           add_git_hook: bool = False,
                           scaffold_drive: bool = False,
                           drive_toolkit: str = "tk",
-                          scaffold_app: bool = False) -> None:
+                          scaffold_app: bool = False,
+                          scaffold_sandbox: bool = False,
+                          sandbox_examples: bool = False) -> None:
         """Wire the project's Claude instructions and/or run tokensave init.
 
         Instructions go through the same planner Retrofit uses, so a scaffold
@@ -212,6 +227,9 @@ class ScaffoldRetrofitController:
             self._scaffold_drive_template(path, drive_toolkit)
         if scaffold_app:
             self._scaffold_app_template(path)
+        if scaffold_sandbox:
+            self._scaffold_sandbox_template(path, drive_toolkit,
+                                            sandbox_examples)
 
         if add_git_hook:
             for action in _scaffold_git_hook(path):
