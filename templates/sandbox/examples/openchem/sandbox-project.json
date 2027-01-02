@@ -1,0 +1,14 @@
+{
+  "name": "OpenChem Studio",
+  "slug": "openchem",
+  "exe": "OpenChemStudio.exe",
+  "work": "D:\\_scratch\\OpenChem-sandbox",
+  "app": "D:\\_scratch\\OpenChem-sandbox\\app",
+  "data_root_env": "OPENCHEM_DATA_ROOT",
+  "clear_env": ["OPENCHEM_DRIVE", "OPENCHEM_DRIVE_REPORT", "QT_QPA_PLATFORM", "QTWEBENGINE_CHROMIUM_FLAGS"],
+  "log_stem": "openchem.log",
+  "log_dir": "logs",
+  "crash_pattern": "OpenChem|QtWebEngine",
+  "helper_process": "QtWebEngineProcess",
+  "window_wait_seconds": 90
+}

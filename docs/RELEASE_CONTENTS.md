@@ -52,6 +52,7 @@ that ship a Windows build, adopted by a developer), and it is listed so nobody a
 | `.cursor` | No | Cursor rules for developing this repository |
 | `.codegraph` | No | Local index configuration |
 | `.github` | No | CI and release workflows |
+| `.gitattributes` | No | Repository metadata (keeps the sandbox template's bytes) |
 | `.gitignore` | No | Repository metadata |
 | `BASIC_INSTRUCTIONS.md` | No | Development instructions for agent sessions |
 | `CHANGELOG.md` | Yes | Staged to the zip root |

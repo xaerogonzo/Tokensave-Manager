@@ -774,6 +774,7 @@ class DoctorController:
         self._log_graph_trust(project_path)
         self._log_pyscope_cache(project_path)
         self._log_mcp_posture()
+        self._log_sandbox_posture(project_path)
         self._log_agent_integration()
         self._log_read_nudge()
 
@@ -919,6 +920,17 @@ class DoctorController:
         if not notes:
             return
         self._on_log("=== MCP trust posture ===", C["mauve"])
+        for note in notes:
+            self._on_log(note, C["peach"])
+
+    def _log_sandbox_posture(self, project_path: str) -> None:
+        """Warn-only, and silent unless the project scaffolded the sandbox kit
+        and this machine cannot run it. BLOCKED is not a violation."""
+        from helpers.sandbox_check import audit_windows_sandbox
+        notes = audit_windows_sandbox(project_path)
+        if not notes:
+            return
+        self._on_log("=== Windows Sandbox ===", C["mauve"])
         for note in notes:
             self._on_log(note, C["peach"])
 

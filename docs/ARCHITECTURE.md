@@ -91,7 +91,7 @@ Token Save Manager Source/
 │   │                              Runs beside a real Manager through scripts/drive/run_isolated.py
 │   │                              (scratch config, no lock, no request poller, no tray).
 │   │
-│   ├── helpers/                  173 modules of pure / IO helpers — no UI deps.
+│   ├── helpers/                  175 modules of pure / IO helpers — no UI deps.
 │   │   ├── config.py              _load_config, _save_config, _migrate_config
 │   │   ├── detection.py           _detect_git/_gh/_npm/_codegraph/_claude_cli,
 │   │   │                          _root_path/_label, _version_lt
@@ -564,6 +564,11 @@ Token Save Manager Source/
 │   │   ├── drive_template.py      Copies templates/drive/ into a NEW project's
 │   │   │                          drive_template/, once, never overwriting. Not a
 │   │   │                          managed copy: a person edits it afterwards.
+│   │   ├── sandbox_template.py    Copies templates/sandbox/ (the Windows Sandbox GUI
+│   │   │                          driver kit) into a NEW project at the kit's own relative
+│   │   │                          paths, byte-exact, once; writes sandbox-project.json.
+│   │   ├── sandbox_check.py       Doctor: is Windows Sandbox usable (wsb, build, feature
+│   │   │                          file)? BLOCKED is a posture, never a violation.
 │   │   ├── manager_changes.py     Which Manager writes are provably OURS (ownership from
 │   │   │                          recorded evidence + current git state, never path
 │   │   │                          patterns) and the data table of commit subjects.
@@ -1895,6 +1900,9 @@ App foundations for a new Python project: `app_paths.py`, `app_logging.py`, `con
 
 ### `templates/drive/`
 The live-driver starting point. **Lifecycle differs from its neighbours on purpose:** the baseline is compiled and synced, the gotchas are synced to the existing fleet, and this is only *scaffolded into new projects* -- it is a starting point people edit, so it is never judged outdated or overwritten. `tests/test_drive_template.py` keeps its `drive_ledger.py` and `window_capture.py` identical to the `src/helpers/` ones; `tests/test_drive_smoke_contract.py` holds its report to what the `frozen-smoke` release starter judges.
+
+### `templates/sandbox/`
+The Windows Sandbox GUI driver kit: host PowerShell + a guest agent drive a project's FROZEN build with real input, and pure Python judges the answers (fail closed). Measured in another project and imported as findings plus a working reference; `templates/sandbox/README.md` says what is kit, what is example, and how it relates to `templates/drive/` (complements, NOT combined: the in-process driver sees state and sends no input, the sandbox sends real input and sees UIA and pixels). Same lifecycle as `drive`: scaffolded once, never refreshed, never overwritten. Unlike `drive` it lands at the project root in the kit's own paths (`tools/sandbox_driver/`, `tests/`), because its tests locate it by them. `tests/test_sandbox_template.py` scaffolds into a scratch project and runs the kit's own tests there. Doctor (`helpers/sandbox_check`) reports BLOCKED only for a project that has the kit. The lesson is `templates/gotchas/sandboxed-gui-test-no-real-mouse.md`.
 
 ### `templates/claude-md-template.md`
 No longer written into any project: Scaffold and Retrofit wire `CLAUDE.md` straight to

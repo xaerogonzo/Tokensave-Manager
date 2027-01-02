@@ -147,6 +147,28 @@ class ScaffoldDialog(tk.Toplevel):
                  bg=C["base"], fg=C["overlay0"], font=("Segoe UI", 9),
                  wraplength=420, justify=tk.LEFT).pack(padx=20, pady=(0, 12))
 
+        # Checkbox: Windows Sandbox GUI driver kit
+        ttk.Separator(self, orient="horizontal").pack(fill=tk.X, padx=20, pady=(4, 4))
+        has_sbx = os.path.isfile(os.path.join(path, "tools", "sandbox_driver",
+                                              "sandbox.ps1"))
+        sbx_note = "  (already present)" if has_sbx else "  (tools/sandbox_driver/)"
+        self._sandbox_var = tk.BooleanVar(value=False)
+        self._sandbox_examples_var = tk.BooleanVar(value=False)
+        sbx_frame = tk.Frame(self, bg=C["base"])
+        sbx_frame.pack(anchor=tk.W, **pad)
+        ttk.Checkbutton(sbx_frame, text="Add Windows Sandbox GUI driver",
+                        variable=self._sandbox_var).pack(side=tk.LEFT)
+        ttk.Checkbutton(sbx_frame, text="with worked example",
+                        variable=self._sandbox_examples_var).pack(side=tk.LEFT, padx=(8, 0))
+        tk.Label(sbx_frame, text=sbx_note, bg=C["base"],
+                 fg=C["overlay0"], font=("Segoe UI", 9)).pack(side=tk.LEFT)
+        tk.Label(self,
+                 text="  Drives the frozen build in Windows Sandbox with real input that\n"
+                      "  does not move your mouse. Windows 11 24H2. Uses the Tk/PySide6\n"
+                      "  choice above; check sandbox-project.json, its values are guesses.",
+                 bg=C["base"], fg=C["overlay0"], font=("Segoe UI", 9),
+                 wraplength=420, justify=tk.LEFT).pack(padx=20, pady=(0, 12))
+
         # Buttons
         btn_row = tk.Frame(self, bg=C["base"])
         btn_row.pack(pady=(0, 16))
@@ -167,10 +189,14 @@ class ScaffoldDialog(tk.Toplevel):
         scaffold_drive  = self._drive_var.get()
         drive_toolkit   = self._drive_toolkit.get()
         scaffold_app    = self._app_var.get()
+        scaffold_sandbox = self._sandbox_var.get()
+        sandbox_examples = self._sandbox_examples_var.get()
         self.destroy()
         self.callback(self.path, create_instructions=create_instructions,
                       run_init=run_init,
                       scaffold_nuitka=scaffold_nuitka, add_git_hook=add_git_hook,
                       scaffold_drive=scaffold_drive,
                       drive_toolkit=drive_toolkit,
-                      scaffold_app=scaffold_app)
+                      scaffold_app=scaffold_app,
+                      scaffold_sandbox=scaffold_sandbox,
+                      sandbox_examples=sandbox_examples)

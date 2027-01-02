@@ -90,6 +90,7 @@ This index is the cheap part; the files are the expensive part.
 | write or trust a test, a guard or a mutation run | `docs/gotchas/tests-that-pass-without-testing.md` |
 | read a CI result, or write a workflow | `docs/gotchas/ci-green-for-the-wrong-reason.md` |
 | check a window, dialog or layout by hand | `docs/gotchas/verifying-a-gui.md` |
+| drive a GUI inside Windows Sandbox, or add real mouse input to a test | `docs/gotchas/sandboxed-gui-test-no-real-mouse.md` |
 | write or debug PowerShell, or read a `.ps1` build script | `docs/gotchas/powershell-silent-failures.md` |
 | shell out to another program on Windows | `docs/gotchas/windows-subprocess.md` |
 | parse another tool’s output, or wire in a linter | `docs/gotchas/wiring-in-an-external-analyzer.md` |
